@@ -41,6 +41,7 @@ let histOpen = null;
 const gkey = w => S.routines.some(r => r.id === w.routineId) ? w.routineId : 'n:' + norm(w.name);
 const setCount = w => w.exercises.reduce((a, e) => a + e.sets.length, 0);
 function lastSets(name) { const k = norm(name); for (const w of S.history) { const e = w.exercises.find(x => norm(x.name) === k); if (e) return e.sets; } return null; }
+function lastWhen(name) { const k = norm(name), w = S.history.find(w => w.exercises.some(x => norm(x.name) === k)); return w ? w.start : 0; }
 function lastNote(name) { const k = norm(name); for (const w of S.history) { const e = w.exercises.find(x => norm(x.name) === k); if (e && e.note) return { text: e.note, t: w.start }; } return null; }
 function knownNames() { const m = new Map(); const add = n => { if (n && !m.has(norm(n))) m.set(norm(n), n.trim()); }; S.history.forEach(w => w.exercises.forEach(e => add(e.name))); S.routines.forEach(r => r.exercises.forEach(e => add(e.name))); return [...m.values()]; }
 
@@ -103,7 +104,7 @@ const views = {
       const nd = ex.sets.filter(s => s.done).length, cur = ex.sets.findIndex(s => !s.done);
       return `<div class="card x-card"><div class="row"><p class="x-name grow">${esc(ex.name)}</p><span class="x-count ${nd === ex.sets.length ? 'all' : ''}">${nd}/${ex.sets.length}</span><button class="icon-btn x-more" data-a="ex-menu" data-e="${ei}" aria-label="Opzioni per ${esc(ex.name)}">${ico('more')}</button></div>
       <div class="x-chips"><span>${ex.sets.length} × ${esc(ex.reps || '–')}</span><span>Recupero ${ex.rest}s</span></div>
-      ${last ? `<p class="x-last"><span>Ultima volta</span>${last.map(s => (s.w ? fmt(s.w) + '×' : '') + s.r).join(' · ')}</p>` : ''}
+      ${last ? `<div class="x-last"><p>Ultima volta<span>${ago(lastWhen(ex.name))}</span></p><div class="l-sets">${last.map((s, i) => `<div><i>${i + 1}ª serie</i>${s.w ? `<b>${fmt(s.w)}</b><u>kg</u><em>×</em>` : ''}<b>${s.r}</b><u>rep</u></div>`).join('')}</div></div>` : ''}
       ${adv ? `<div class="x-up"><span class="grow"><b>${adv.w ? `Pronto a salire: prova ${fmt(adv.w)} kg` : 'Pronto a salire: prova una ripetizione in più'}</b>L’ultima volta hai chiuso tutte le serie${adv.w ? ` con ${fmt(adv.from)} kg` : ''}.</span><button data-a="adv-off" data-e="${ei}">${adv.w ? `Tengo ${fmt(adv.from)}` : 'No, uguale'}</button></div>` : ''}
       ${note ? `<div class="x-note"><span>📌 Nota · ${ago(note.t)}</span>${esc(note.text)}</div>` : ''}
       <div class="sets">
