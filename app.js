@@ -229,7 +229,6 @@ const views = {
 };
 
 /* ---------- calendario ---------- */
-const CAL = ['#B25A24', '#2F8F80', '#7A5AA8', '#C99A1E', '#3E7CB1', '#C2456B', '#6B7F3A', '#8C6E5A'];   // un colore per scheda
 const cal = { y: new Date().getFullYear(), m: new Date().getMonth(), day: startOfDay(Date.now()) };
 // allenamenti in programma: { id, day (mezzanotte del giorno), routineId }; quelli di schede eliminate non contano
 const plans = () => (S.plans || (S.plans = [])).filter(p => S.routines.some(r => r.id === p.routineId));
@@ -237,7 +236,6 @@ const rname = id => (S.routines.find(r => r.id === id) || {}).name || '';
 // ancora da fare: nessun allenamento di quella scheda in quel giorno
 const pending = day => plans().filter(p => p.day === day && !S.history.some(w => w.routineId === p.routineId && startOfDay(w.start) === day));
 function calendar() {
-  const keys = [...new Set(S.routines.map(r => r.id).concat(S.history.map(gkey).reverse()))], colK = k => CAL[keys.indexOf(k) % CAL.length], col = w => colK(gkey(w));
   const byDay = new Map(); S.history.forEach(w => { const d = startOfDay(w.start); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(w); });
   const today = startOfDay(Date.now()), first = new Date(cal.y, cal.m, 1), off = (first.getDay() + 6) % 7, n = new Date(cal.y, cal.m + 1, 0).getDate();
   const inMonth = S.history.filter(w => { const d = new Date(w.start); return d.getFullYear() === cal.y && d.getMonth() === cal.m; });
@@ -246,21 +244,21 @@ function calendar() {
   for (let d = 1; d <= n; d++) {
     const t = new Date(cal.y, cal.m, d).getTime(), ws = byDay.get(t), pl = ws ? [] : pending(t);
     if (pl.length && t >= today) nPlan++;
-    cells += `<button class="c-day ${ws ? 'on' : pl.length ? (t < today ? 'plan miss' : 'plan') : ''} ${t === today ? 'today' : ''} ${t > today ? 'fut' : ''} ${t === cal.day ? 'sel' : ''}" data-a="cal-day" data-t="${t}" ${ws ? `style="--c:${col(ws[0])}"` : pl.length ? `style="--c:${colK(pl[0].routineId)}"` : ''} aria-label="${d}${ws ? ', ' + ws.map(w => w.name).join(', ') : pl.length ? ', in programma ' + pl.map(x => rname(x.routineId)).join(', ') : ''}"><span>${d}</span>${ws && ws.length > 1 ? `<em style="background:${col(ws[1])}"></em>` : ''}</button>`;
+    cells += `<button class="c-day ${ws ? 'on' : pl.length ? (t < today ? 'plan miss' : 'plan') : ''} ${t === today ? 'today' : ''} ${t > today ? 'fut' : ''} ${t === cal.day ? 'sel' : ''}" data-a="cal-day" data-t="${t}" aria-label="${d}${ws ? ', ' + ws.map(w => w.name).join(', ') : pl.length ? ', in programma ' + pl.map(x => rname(x.routineId)).join(', ') : ''}"><span>${d}</span></button>`;
   }
   const todo = pending(cal.day);
-  const legend = [...new Map(inMonth.map(w => [gkey(w), w])).values()].reverse();
   const sel = byDay.get(cal.day) || [], sd = new Date(cal.day);
   return `<div class="card cal"><div class="c-head"><button class="icon-btn" data-a="cal-go" data-d="-1" aria-label="Mese precedente">${ico('back')}</button>
     <div class="grow"><b>${first.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</b><span>${[inMonth.length ? `${days} ${days === 1 ? 'giorno' : 'giorni'} in palestra` : '', nPlan ? nPlan + ' in programma' : ''].filter(Boolean).join(' · ') || (first.getTime() > today ? 'Niente in programma' : 'Nessun allenamento')}</span></div>
     <button class="icon-btn" data-a="cal-go" data-d="1" aria-label="Mese successivo">${ico('chev')}</button></div>
     <div class="c-grid c-week">${['L', 'M', 'M', 'G', 'V', 'S', 'D'].map(x => `<i>${x}</i>`).join('')}</div>
     <div class="c-grid">${cells}</div>
-    ${legend.length ? `<div class="c-legend">${legend.map(w => `<span><i style="background:${col(w)}"></i>${esc(S.routines.find(r => r.id === w.routineId)?.name || w.name)}</span>`).join('')}</div>` : ''}
+    <div class="c-legend"><span><i class="l-on"></i>Allenato</span><span><i class="l-plan"></i>In programma</span></div>
     ${isNow ? '' : '<button class="btn plain sm wide" data-a="cal-go" data-d="0">Torna a oggi</button>'}</div>
   <h2 style="text-transform:capitalize">${cal.day === today ? 'Oggi · ' : ''}${sd.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-  ${sel.map(w => `<button class="card c-item" data-a="detail" data-id="${w.id}" style="--c:${col(w)}"><span class="grow"><b class="ellipsis">${esc(w.name)}</b><span class="small muted">${mins(w.end - w.start)} · ${setCount(w)} serie · ${fmt(Math.round(volume(w)))} kg</span><span class="c-ex">${esc(w.exercises.map(e => e.name).join(' · '))}</span></span>${ico('chev', 'chev')}</button>`).join('')}
-  ${todo.map(p => { const r = S.routines.find(x => x.id === p.routineId), old = cal.day < today; return `<div class="card c-plan ${old ? 'miss' : ''}" style="--c:${colK(r.id)}"><p>${old ? 'Era in programma · saltato' : cal.day === today ? 'In programma oggi' : 'In programma'}</p><b>${esc(r.name)}</b><span class="c-ex">${r.exercises.length} esercizi · ${esc(r.exercises.map(e => e.name).join(' · '))}</span>
+  ${sel.map(w => `<button class="card c-item" data-a="detail" data-id="${w.id}"><span class="c-top"><span class="grow"><b class="ellipsis">${esc(w.name)}</b><span class="small muted">${mins(w.end - w.start)} · ${setCount(w)} serie · ${fmt(Math.round(volume(w)))} kg</span></span>${ico('chev', 'chev')}</span>
+    ${w.exercises.map(e => { const ws = work(e); return `<span class="c-line"><span class="ellipsis">${esc(e.name)}</span><b>${ws.length ? esc(ws.every(x => x.w === ws[0].w) && ws[0].w ? fmt(ws[0].w) + ' kg × ' + ws.map(x => x.r).join(' · ') : ws.map(x => (x.w ? fmt(x.w) + '×' : '') + x.r).join(' · ')) : 'solo riscaldamento'}</b></span>`; }).join('')}</button>`).join('')}
+  ${todo.map(p => { const r = S.routines.find(x => x.id === p.routineId), old = cal.day < today; return `<div class="card c-plan ${old ? 'miss' : ''}"><p>${old ? 'Era in programma · saltato' : cal.day === today ? 'In programma oggi' : 'In programma'}</p><b>${esc(r.name)}</b><span class="c-ex">${r.exercises.length} esercizi · ${esc(r.exercises.map(e => e.name).join(' · '))}</span>
     <div class="row">${cal.day === today ? `<button class="btn sm" data-a="start" data-id="${r.id}">Inizia</button>` : ''}<button class="btn soft sm" data-a="plan-del" data-id="${p.id}">Togli dal programma</button></div></div>`; }).join('')}
   ${sel.length || todo.length ? '' : `<div class="card empty" style="padding:18px">${cal.day > today ? 'Niente in programma per questo giorno.' : cal.day === today ? 'Oggi ancora nessun allenamento.' : 'Giorno di riposo: nessun allenamento segnato.'}</div>`}
   ${cal.day >= today && S.routines.length ? `<button class="btn ghost wide" data-a="plan-add">+ Programma un allenamento</button>` : ''}
