@@ -376,7 +376,7 @@ function dragStart(target, y) {
     d.wheel.style.cssText = `left:${r.left}px;width:${r.width}px;top:${Math.min(innerHeight - 236, Math.max(8, c.top + c.height / 2 - 114))}px`;
     d.wheel.innerHTML = `<div class="w-band"></div><div class="w-items"></div><span class="w-unit">${unit}</span>`;
     document.body.appendChild(d.wheel); drawWheel(d, 0);
-  }, 200);
+  }, 90);
 }
 function drawWheel(d, pos) {
   const n = Math.round(pos); let h = '';
@@ -418,7 +418,6 @@ document.addEventListener('dragstart', e => { if (drag || (e.target.closest && e
 window.addEventListener('blur', () => dragEnd());
 document.addEventListener('contextmenu', e => { if (e.target.closest('.fld, .inp.c')) e.preventDefault(); });
 
-document.addEventListener('focusin', e => { if (e.target.matches('.num,.inp.c')) setTimeout(() => e.target.select(), 0); });
 document.addEventListener('change', e => {
   if (e.target.id !== 'file' || !e.target.files[0]) return;
   const r = new FileReader();
