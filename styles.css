@@ -258,3 +258,27 @@ body.tabbed #toast{bottom:calc(var(--tab) + var(--sab) + 84px)}
 .rec .r-ico{font-size:24px}
 .rec .grow{min-width:0}.rec .grow b{display:block}.rec .grow span{font-size:14px;color:var(--muted)}
 .rec strong{font:700 19px var(--serif);color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* calendario */
+.h-seg{margin-bottom:14px}
+.cal{padding:12px 12px 14px}
+.c-head{display:flex;align-items:center;gap:4px;margin-bottom:8px;text-align:center}
+.c-head b{display:block;font:700 19px var(--serif);text-transform:capitalize}
+.c-head span{font-size:13.5px;color:var(--muted)}
+.c-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.c-week i{font-style:normal;text-align:center;font-size:12px;font-weight:700;color:var(--muted);padding:4px 0}
+.c-day{position:relative;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.c-day span{display:grid;place-items:center;width:86%;height:86%;border-radius:50%}
+.c-day.fut{color:#B9A698}
+.c-day.on span{background:var(--c);color:#fff;font-weight:700;box-shadow:0 3px 8px rgba(60,30,10,.22)}
+.c-day.today:not(.on) span{box-shadow:inset 0 0 0 2px var(--primary);color:var(--primary)}
+.c-day.sel{box-shadow:0 0 0 2.5px var(--ink)}
+.c-day em{position:absolute;right:3px;top:3px;width:11px;height:11px;border-radius:50%;border:2px solid var(--surface)}
+.c-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 4px 2px;font-size:14px;color:var(--muted)}
+.c-legend span{display:flex;align-items:center;gap:6px}
+.c-legend i{width:11px;height:11px;border-radius:50%}
+.c-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin-bottom:8px;border-left:5px solid var(--c)}
+.c-item .grow{min-width:0}.c-item b{display:block;font-size:18px}
+.c-item .small{display:block}
+.c-ex{display:block;margin-top:4px;font-size:14px;color:var(--muted);line-height:1.35}
+.c-item .chev{width:20px;height:20px;flex:none;color:var(--muted)}

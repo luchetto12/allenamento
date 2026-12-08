@@ -123,11 +123,14 @@ const views = {
   },
 
   history() {
-    if (!S.history.length) return `<h1>Storico</h1><div class="card empty"><span class="leaf">📓</span>Qui troverai gli allenamenti fatti, divisi per scheda.</div>`;
+    const mode = S.settings.histMode || 'cal';
+    const head = `<h1>Storico</h1><div class="seg h-seg">${[['cal', 'Calendario'], ['list', 'Per scheda']].map(([m, l]) => `<button class="${m === mode ? 'on' : ''}" data-a="hist-mode" data-m="${m}">${l}</button>`).join('')}</div>`;
+    if (mode === 'cal') return head + calendar();
+    if (!S.history.length) return head + `<div class="card empty"><span class="leaf">📓</span>Qui troverai gli allenamenti fatti, divisi per scheda.</div>`;
     const groups = new Map();
     S.routines.forEach(r => groups.set(r.id, { name: r.name, items: [] }));
     S.history.forEach(w => { const k = gkey(w); if (!groups.has(k)) groups.set(k, { name: w.name, items: [] }); groups.get(k).items.push(w); });
-    return `<h1>Storico</h1>` + [...groups].filter(([, g]) => g.items.length).map(([k, g]) => {
+    return head + [...groups].filter(([, g]) => g.items.length).map(([k, g]) => {
       const open = histOpen === k, n = g.items.length;
       return `<button class="g-banner ${open ? 'open' : ''}" data-a="group" data-k="${esc(k)}" aria-expanded="${open}"><span class="grow"><b class="ellipsis">${esc(g.name)}</b><span>${n} ${n === 1 ? 'allenamento' : 'allenamenti'} · ultimo ${ago(g.items[0].start)}</span></span>${ico('chev', 'chev')}</button>
       ${open ? `<div class="g-list">${g.items.map(w => { const d = new Date(w.start); return `<button class="card h-item" data-a="detail" data-id="${w.id}">
@@ -176,7 +179,7 @@ const views = {
 
   fix() {
     const d = route.draft, day = new Date(d.start - new Date(d.start).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    return `<div class="topbar"><button class="icon-btn" data-a="detail" data-id="${d.id}" aria-label="Annulla">${ico('back')}</button><h3>Correggi allenamento</h3><span style="width:44px"></span></div>
+    return `<div class="topbar"><button class="icon-btn" data-a="${d.isNew ? 'tab' : 'detail'}" data-v="history" data-id="${d.id}" aria-label="Annulla">${ico('back')}</button><h3>${d.isNew ? 'Aggiungi allenamento' : 'Correggi allenamento'}</h3><span style="width:44px"></span></div>
     <label class="field"><span>Giorno</span><input class="inp" type="date" data-f="hdate" value="${day}" max="${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}"></label>
     <h2>Esercizi</h2>
     ${d.exercises.map((e, ei) => `<div class="card x-card"><div class="row"><input class="inp grow" data-f="hname" data-e="${ei}" value="${esc(e.name)}" placeholder="Nome esercizio" list="names" autocomplete="off" autocapitalize="sentences" aria-label="Esercizio"><button class="icon-btn" data-a="fix-ex-del" data-e="${ei}" aria-label="Togli esercizio">${ico('x')}</button></div>
@@ -189,7 +192,7 @@ const views = {
     <datalist id="names">${knownNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <button class="btn ghost wide" data-a="fix-ex-add">+ Aggiungi esercizio</button>
     <div style="height:18px"></div>
-    <button class="btn wide" data-a="fix-save">Salva correzioni</button>`;
+    <button class="btn wide" data-a="fix-save">${d.isNew ? 'Salva allenamento' : 'Salva correzioni'}</button>`;
   },
 
   progress() {
@@ -223,6 +226,41 @@ const views = {
     <button class="btn danger wide" data-a="wipe">Cancella tutti i dati</button>`;
   }
 };
+
+/* ---------- calendario ---------- */
+const CAL = ['#B25A24', '#2F8F80', '#7A5AA8', '#C99A1E', '#3E7CB1', '#C2456B', '#6B7F3A', '#8C6E5A'];   // un colore per scheda
+const cal = { y: new Date().getFullYear(), m: new Date().getMonth(), day: startOfDay(Date.now()) };
+function calendar() {
+  const keys = [...new Set(S.routines.map(r => r.id).concat(S.history.map(gkey).reverse()))], col = w => CAL[keys.indexOf(gkey(w)) % CAL.length];
+  const byDay = new Map(); S.history.forEach(w => { const d = startOfDay(w.start); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(w); });
+  const today = startOfDay(Date.now()), first = new Date(cal.y, cal.m, 1), off = (first.getDay() + 6) % 7, n = new Date(cal.y, cal.m + 1, 0).getDate();
+  const inMonth = S.history.filter(w => { const d = new Date(w.start); return d.getFullYear() === cal.y && d.getMonth() === cal.m; });
+  const days = new Set(inMonth.map(w => startOfDay(w.start))).size, isNow = cal.y === new Date().getFullYear() && cal.m === new Date().getMonth();
+  let cells = '<i></i>'.repeat(off);
+  for (let d = 1; d <= n; d++) {
+    const t = new Date(cal.y, cal.m, d).getTime(), ws = byDay.get(t);
+    cells += `<button class="c-day ${ws ? 'on' : ''} ${t === today ? 'today' : ''} ${t > today ? 'fut' : ''} ${t === cal.day ? 'sel' : ''}" data-a="cal-day" data-t="${t}" ${ws ? `style="--c:${col(ws[0])}"` : ''} aria-label="${d}${ws ? ', ' + ws.map(w => w.name).join(', ') : ''}"><span>${d}</span>${ws && ws.length > 1 ? `<em style="background:${col(ws[1])}"></em>` : ''}</button>`;
+  }
+  const legend = [...new Map(inMonth.map(w => [gkey(w), w])).values()].reverse();
+  const sel = byDay.get(cal.day) || [], sd = new Date(cal.day);
+  return `<div class="card cal"><div class="c-head"><button class="icon-btn" data-a="cal-go" data-d="-1" aria-label="Mese precedente">${ico('back')}</button>
+    <div class="grow"><b>${first.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</b><span>${inMonth.length ? `${days} ${days === 1 ? 'giorno' : 'giorni'} in palestra` : first.getTime() > today ? 'Ancora da scrivere' : 'Nessun allenamento'}</span></div>
+    <button class="icon-btn" data-a="cal-go" data-d="1" aria-label="Mese successivo">${ico('chev')}</button></div>
+    <div class="c-grid c-week">${['L', 'M', 'M', 'G', 'V', 'S', 'D'].map(x => `<i>${x}</i>`).join('')}</div>
+    <div class="c-grid">${cells}</div>
+    ${legend.length ? `<div class="c-legend">${legend.map(w => `<span><i style="background:${col(w)}"></i>${esc(S.routines.find(r => r.id === w.routineId)?.name || w.name)}</span>`).join('')}</div>` : ''}
+    ${isNow ? '' : '<button class="btn plain sm wide" data-a="cal-go" data-d="0">Torna a oggi</button>'}</div>
+  <h2 style="text-transform:capitalize">${cal.day === today ? 'Oggi · ' : ''}${sd.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+  ${sel.map(w => `<button class="card c-item" data-a="detail" data-id="${w.id}" style="--c:${col(w)}"><span class="grow"><b class="ellipsis">${esc(w.name)}</b><span class="small muted">${mins(w.end - w.start)} · ${setCount(w)} serie · ${fmt(Math.round(volume(w)))} kg</span><span class="c-ex">${esc(w.exercises.map(e => e.name).join(' · '))}</span></span>${ico('chev', 'chev')}</button>`).join('')}
+  ${sel.length ? '' : `<div class="card empty" style="padding:18px">${cal.day > today ? 'Giorno ancora da venire.' : cal.day === today ? 'Oggi ancora nessun allenamento.' : 'Giorno di riposo: nessun allenamento segnato.'}</div>`}
+  ${cal.day <= today ? `<button class="btn ghost wide" data-a="cal-add">+ Aggiungi un allenamento ${cal.day === today ? 'di oggi' : 'di questo giorno'}</button>` : ''}`;
+}
+// allenamento fatto ma non segnato: si compila a mano partendo da una scheda
+function addPast(r) {
+  const start = cal.day === startOfDay(Date.now()) ? Date.now() : cal.day + 18 * 3600000;
+  go('fix', { draft: { id: uid(), isNew: true, routineId: r ? r.id : null, name: r ? r.name : 'Allenamento libero', start, end: start,
+    exercises: r ? r.exercises.map(e => ({ name: e.name, note: '', sets: Array.from({ length: e.sets }, () => ({ w: '', r: '', rest: 0 })) })) : [{ name: '', note: '', sets: [{ w: '', r: '', rest: 0 }] }] } });
+}
 
 /* record di un allenamento rispetto a tutti quelli prima: più peso, più rep allo stesso peso, più rep a corpo libero */
 function records(w, older) {
@@ -489,6 +527,10 @@ const actions = {
     sheet({ title: done < all.length ? 'Terminare qui?' : 'Ottimo lavoro!', text: `Hai completato ${done} serie su ${all.length}.`, ok: 'Salva allenamento', onOk: saveWorkout, cancel: 'Continua' });
   },
   discard: () => sheet({ title: 'Annullare l\'allenamento?', text: 'Le serie segnate finora non verranno salvate.', ok: 'Annulla allenamento', danger: true, onOk: dropActive, cancel: 'Continua' }),
+  'hist-mode': d => { S.settings.histMode = d.m; save(); render(); },
+  'cal-go': d => { const x = +d.d ? new Date(cal.y, cal.m + +d.d, 1) : new Date(); cal.y = x.getFullYear(); cal.m = x.getMonth(); if (!+d.d) cal.day = startOfDay(Date.now()); render(); },
+  'cal-day': d => { cal.day = +d.t; render(); },
+  'cal-add': () => menu('Che allenamento era?', 'Scegli la scheda: poi scrivi kg e ripetizioni che ricordi.', [...S.routines.map(r => [r.name, () => addPast(r)]), ['Allenamento libero', () => addPast(null)]]),
   group: d => { histOpen = histOpen === d.k ? null : d.k; render(); },
   detail: d => go('detail', { id: d.id }),
   fix: d => { const w = S.history.find(x => x.id === d.id); if (!w) return; const c = JSON.parse(JSON.stringify(w)); c.exercises.forEach(e => e.sets.forEach(st => { st.w = st.w ? fmt(st.w) : ''; st.r = String(st.r); })); go('fix', { draft: c }); },
@@ -501,8 +543,8 @@ const actions = {
     const d = route.draft;
     const exercises = d.exercises.map(e => ({ name: e.name.trim(), note: (e.note || '').trim(), sets: e.sets.filter(st => num(st.r) > 0).map(st => ({ w: num(st.w) || 0, r: num(st.r), rest: st.rest || 0, ...(st.warm ? { warm: true } : {}) })) })).filter(e => e.name && e.sets.length);
     if (!exercises.length) return sheet({ title: 'Non resta niente da salvare', text: 'Serve almeno un esercizio con un nome e una serie con le ripetizioni. Se vuoi toglierlo dallo storico, usa “Elimina allenamento”.', cancel: 'Ok' });
-    const i = S.history.findIndex(w => w.id === d.id); if (i < 0) return go('history');
-    S.history[i] = { id: d.id, routineId: d.routineId, name: d.name, start: d.start, end: d.end, exercises };
+    const i = S.history.findIndex(w => w.id === d.id), w = { id: d.id, routineId: d.routineId, name: d.name, start: d.start, end: d.end, exercises };
+    if (i >= 0) S.history[i] = w; else if (d.isNew) { S.history.push(w); const x = new Date(w.start); Object.assign(cal, { y: x.getFullYear(), m: x.getMonth(), day: startOfDay(w.start) }); } else return go('history');
     S.history.sort((a, b) => b.start - a.start); save(); go('detail', { id: d.id });
   },
   undo: () => { const cb = undoCb; clearTimeout(undoT); toastEl.hidden = true; undoCb = null; if (cb) cb(); },
