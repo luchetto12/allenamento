@@ -282,3 +282,13 @@ body.tabbed #toast{bottom:calc(var(--tab) + var(--sab) + 84px)}
 .c-item .small{display:block}
 .c-ex{display:block;margin-top:4px;font-size:14px;color:var(--muted);line-height:1.35}
 .c-item .chev{width:20px;height:20px;flex:none;color:var(--muted)}
+
+/* in programma */
+.c-day.plan span{box-shadow:inset 0 0 0 2.5px var(--c);color:var(--c);font-weight:700;background:color-mix(in srgb,var(--c) 12%,transparent)}
+.c-day.plan.miss span{box-shadow:none;border:2px dashed #C9B8AA;color:var(--muted);background:none;font-weight:600}
+.c-plan{border:2px dashed var(--c);margin-bottom:8px}
+.c-plan p{margin:0 0 2px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--c)}
+.c-plan b{display:block;font-size:19px}
+.c-plan .row{margin-top:12px;gap:8px}
+.c-plan.miss{border-color:#C9B8AA}.c-plan.miss p{color:var(--muted)}
+.today-plan{margin-bottom:14px}

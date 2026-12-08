@@ -59,6 +59,7 @@ const views = {
     const last = S.history[0];
     return `<p class="eyebrow">${dateLong(Date.now())}</p><h1>Allenamento</h1>
     ${S.active ? `<button class="resume" data-a="resume"><span class="dot"></span><span class="grow"><b>Allenamento in corso</b><br><span class="small">${esc(S.active.name)} · tocca per riprendere</span></span>${ico('chev', 'chev')}</button>` : ''}
+    ${S.active ? '' : pending(startOfDay(Date.now())).map(p => `<div class="card bk today-plan"><div class="row"><span class="grow"><span class="small muted">In programma oggi</span><b class="ellipsis" style="display:block;font-size:19px">${esc(rname(p.routineId))}</b></span><button class="btn sm" data-a="start" data-id="${p.routineId}">Inizia</button></div></div>`).join('')}
     ${backupDue() ? `<div class="card bk"><b>Metti al sicuro i tuoi allenamenti</b><p>${unsaved()} allenamenti sono salvati solo su questo telefono. ${S.settings.lastBackup ? 'Ultimo backup ' + ago(S.settings.lastBackup) + '.' : 'Non hai ancora fatto un backup.'}</p>
     <div class="row"><button class="btn sm" data-a="export">Fai il backup</button><button class="btn plain sm" data-a="bk-later">Più tardi</button></div></div>` : ''}
     <div class="stats"><div class="stat"><b>${week}</b><span>settimana</span></div><div class="stat"><b>${S.history.length}</b><span>in totale</span></div><div class="stat"><b>${last ? ago(last.start).replace(' giorni fa', ' gg') : '–'}</b><span>ultimo</span></div></div>
@@ -230,21 +231,28 @@ const views = {
 /* ---------- calendario ---------- */
 const CAL = ['#B25A24', '#2F8F80', '#7A5AA8', '#C99A1E', '#3E7CB1', '#C2456B', '#6B7F3A', '#8C6E5A'];   // un colore per scheda
 const cal = { y: new Date().getFullYear(), m: new Date().getMonth(), day: startOfDay(Date.now()) };
+// allenamenti in programma: { id, day (mezzanotte del giorno), routineId }; quelli di schede eliminate non contano
+const plans = () => (S.plans || (S.plans = [])).filter(p => S.routines.some(r => r.id === p.routineId));
+const rname = id => (S.routines.find(r => r.id === id) || {}).name || '';
+// ancora da fare: nessun allenamento di quella scheda in quel giorno
+const pending = day => plans().filter(p => p.day === day && !S.history.some(w => w.routineId === p.routineId && startOfDay(w.start) === day));
 function calendar() {
-  const keys = [...new Set(S.routines.map(r => r.id).concat(S.history.map(gkey).reverse()))], col = w => CAL[keys.indexOf(gkey(w)) % CAL.length];
+  const keys = [...new Set(S.routines.map(r => r.id).concat(S.history.map(gkey).reverse()))], colK = k => CAL[keys.indexOf(k) % CAL.length], col = w => colK(gkey(w));
   const byDay = new Map(); S.history.forEach(w => { const d = startOfDay(w.start); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(w); });
   const today = startOfDay(Date.now()), first = new Date(cal.y, cal.m, 1), off = (first.getDay() + 6) % 7, n = new Date(cal.y, cal.m + 1, 0).getDate();
   const inMonth = S.history.filter(w => { const d = new Date(w.start); return d.getFullYear() === cal.y && d.getMonth() === cal.m; });
   const days = new Set(inMonth.map(w => startOfDay(w.start))).size, isNow = cal.y === new Date().getFullYear() && cal.m === new Date().getMonth();
-  let cells = '<i></i>'.repeat(off);
+  let cells = '<i></i>'.repeat(off), nPlan = 0;
   for (let d = 1; d <= n; d++) {
-    const t = new Date(cal.y, cal.m, d).getTime(), ws = byDay.get(t);
-    cells += `<button class="c-day ${ws ? 'on' : ''} ${t === today ? 'today' : ''} ${t > today ? 'fut' : ''} ${t === cal.day ? 'sel' : ''}" data-a="cal-day" data-t="${t}" ${ws ? `style="--c:${col(ws[0])}"` : ''} aria-label="${d}${ws ? ', ' + ws.map(w => w.name).join(', ') : ''}"><span>${d}</span>${ws && ws.length > 1 ? `<em style="background:${col(ws[1])}"></em>` : ''}</button>`;
+    const t = new Date(cal.y, cal.m, d).getTime(), ws = byDay.get(t), pl = ws ? [] : pending(t);
+    if (pl.length && t >= today) nPlan++;
+    cells += `<button class="c-day ${ws ? 'on' : pl.length ? (t < today ? 'plan miss' : 'plan') : ''} ${t === today ? 'today' : ''} ${t > today ? 'fut' : ''} ${t === cal.day ? 'sel' : ''}" data-a="cal-day" data-t="${t}" ${ws ? `style="--c:${col(ws[0])}"` : pl.length ? `style="--c:${colK(pl[0].routineId)}"` : ''} aria-label="${d}${ws ? ', ' + ws.map(w => w.name).join(', ') : pl.length ? ', in programma ' + pl.map(x => rname(x.routineId)).join(', ') : ''}"><span>${d}</span>${ws && ws.length > 1 ? `<em style="background:${col(ws[1])}"></em>` : ''}</button>`;
   }
+  const todo = pending(cal.day);
   const legend = [...new Map(inMonth.map(w => [gkey(w), w])).values()].reverse();
   const sel = byDay.get(cal.day) || [], sd = new Date(cal.day);
   return `<div class="card cal"><div class="c-head"><button class="icon-btn" data-a="cal-go" data-d="-1" aria-label="Mese precedente">${ico('back')}</button>
-    <div class="grow"><b>${first.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</b><span>${inMonth.length ? `${days} ${days === 1 ? 'giorno' : 'giorni'} in palestra` : first.getTime() > today ? 'Ancora da scrivere' : 'Nessun allenamento'}</span></div>
+    <div class="grow"><b>${first.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}</b><span>${[inMonth.length ? `${days} ${days === 1 ? 'giorno' : 'giorni'} in palestra` : '', nPlan ? nPlan + ' in programma' : ''].filter(Boolean).join(' · ') || (first.getTime() > today ? 'Niente in programma' : 'Nessun allenamento')}</span></div>
     <button class="icon-btn" data-a="cal-go" data-d="1" aria-label="Mese successivo">${ico('chev')}</button></div>
     <div class="c-grid c-week">${['L', 'M', 'M', 'G', 'V', 'S', 'D'].map(x => `<i>${x}</i>`).join('')}</div>
     <div class="c-grid">${cells}</div>
@@ -252,8 +260,16 @@ function calendar() {
     ${isNow ? '' : '<button class="btn plain sm wide" data-a="cal-go" data-d="0">Torna a oggi</button>'}</div>
   <h2 style="text-transform:capitalize">${cal.day === today ? 'Oggi · ' : ''}${sd.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
   ${sel.map(w => `<button class="card c-item" data-a="detail" data-id="${w.id}" style="--c:${col(w)}"><span class="grow"><b class="ellipsis">${esc(w.name)}</b><span class="small muted">${mins(w.end - w.start)} · ${setCount(w)} serie · ${fmt(Math.round(volume(w)))} kg</span><span class="c-ex">${esc(w.exercises.map(e => e.name).join(' · '))}</span></span>${ico('chev', 'chev')}</button>`).join('')}
-  ${sel.length ? '' : `<div class="card empty" style="padding:18px">${cal.day > today ? 'Giorno ancora da venire.' : cal.day === today ? 'Oggi ancora nessun allenamento.' : 'Giorno di riposo: nessun allenamento segnato.'}</div>`}
-  ${cal.day <= today ? `<button class="btn ghost wide" data-a="cal-add">+ Aggiungi un allenamento ${cal.day === today ? 'di oggi' : 'di questo giorno'}</button>` : ''}`;
+  ${todo.map(p => { const r = S.routines.find(x => x.id === p.routineId), old = cal.day < today; return `<div class="card c-plan ${old ? 'miss' : ''}" style="--c:${colK(r.id)}"><p>${old ? 'Era in programma · saltato' : cal.day === today ? 'In programma oggi' : 'In programma'}</p><b>${esc(r.name)}</b><span class="c-ex">${r.exercises.length} esercizi · ${esc(r.exercises.map(e => e.name).join(' · '))}</span>
+    <div class="row">${cal.day === today ? `<button class="btn sm" data-a="start" data-id="${r.id}">Inizia</button>` : ''}<button class="btn soft sm" data-a="plan-del" data-id="${p.id}">Togli dal programma</button></div></div>`; }).join('')}
+  ${sel.length || todo.length ? '' : `<div class="card empty" style="padding:18px">${cal.day > today ? 'Niente in programma per questo giorno.' : cal.day === today ? 'Oggi ancora nessun allenamento.' : 'Giorno di riposo: nessun allenamento segnato.'}</div>`}
+  ${cal.day >= today && S.routines.length ? `<button class="btn ghost wide" data-a="plan-add">+ Programma un allenamento</button>` : ''}
+  ${cal.day <= today ? `<button class="btn ghost wide" data-a="cal-add">+ Aggiungi un allenamento ${cal.day === today ? 'già fatto oggi' : 'di questo giorno'}</button>` : ''}`;
+}
+function addPlans(rid, weeks) {
+  const d = new Date(cal.day); let n = 0;
+  for (let k = 0; k < weeks; k++) { const day = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 * k).getTime(); if (!plans().some(p => p.day === day && p.routineId === rid)) { S.plans.push({ id: uid(), day, routineId: rid }); n++; } }
+  save(); render(); return n;
 }
 // allenamento fatto ma non segnato: si compila a mano partendo da una scheda
 function addPast(r) {
@@ -530,6 +546,11 @@ const actions = {
   'hist-mode': d => { S.settings.histMode = d.m; save(); render(); },
   'cal-go': d => { const x = +d.d ? new Date(cal.y, cal.m + +d.d, 1) : new Date(); cal.y = x.getFullYear(); cal.m = x.getMonth(); if (!+d.d) cal.day = startOfDay(Date.now()); render(); },
   'cal-day': d => { cal.day = +d.t; render(); },
+  'plan-add': () => menu('Cosa metti in programma?', new Date(cal.day).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }), S.routines.map(r => [r.name, () => {
+    const wd = new Date(cal.day).toLocaleDateString('it-IT', { weekday: 'long' });
+    menu(r.name, 'Solo quel giorno, o lo ripeti ogni settimana?', [['Solo questo giorno', () => addPlans(r.id, 1)], [`Ogni ${wd} per 4 settimane`, () => addPlans(r.id, 4)], [`Ogni ${wd} per 12 settimane`, () => addPlans(r.id, 12)]]);
+  }])),
+  'plan-del': d => { const i = S.plans.findIndex(p => p.id === d.id); if (i < 0) return; const [p] = S.plans.splice(i, 1); save(); render(); undo('Tolto dal programma', () => { S.plans.push(p); save(); render(); }); },
   'cal-add': () => menu('Che allenamento era?', 'Scegli la scheda: poi scrivi kg e ripetizioni che ricordi.', [...S.routines.map(r => [r.name, () => addPast(r)]), ['Allenamento libero', () => addPast(null)]]),
   group: d => { histOpen = histOpen === d.k ? null : d.k; render(); },
   detail: d => go('detail', { id: d.id }),
