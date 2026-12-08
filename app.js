@@ -36,10 +36,11 @@ const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 let route = { view: 'home' };
 function go(view, extra = {}) { route = { view, ...extra }; render(true); }
 
-const volume = w => w.exercises.reduce((a, e) => a + e.sets.reduce((b, s) => b + (s.w || 0) * s.r, 0), 0);
+const work = e => e.sets.filter(s => !s.warm);   // le serie di riscaldamento non contano in numeri, grafici e record
+const volume = w => w.exercises.reduce((a, e) => a + work(e).reduce((b, s) => b + (s.w || 0) * s.r, 0), 0);
 let histOpen = null;
 const gkey = w => S.routines.some(r => r.id === w.routineId) ? w.routineId : 'n:' + norm(w.name);
-const setCount = w => w.exercises.reduce((a, e) => a + e.sets.length, 0);
+const setCount = w => w.exercises.reduce((a, e) => a + work(e).length, 0);
 function lastSets(name) { const k = norm(name); for (const w of S.history) { const e = w.exercises.find(x => norm(x.name) === k); if (e) return e.sets; } return null; }
 function lastWhen(name) { const k = norm(name), w = S.history.find(w => w.exercises.some(x => norm(x.name) === k)); return w ? w.start : 0; }
 function lastNote(name) { const k = norm(name); for (const w of S.history) { const e = w.exercises.find(x => norm(x.name) === k); if (e && e.note) return { text: e.note, t: w.start }; } return null; }
@@ -88,7 +89,7 @@ const views = {
     <button class="btn ghost wide" data-a="ex-add">+ Aggiungi esercizio</button>
     <div style="height:18px"></div>
     <button class="btn wide" data-a="save-routine">Salva scheda</button>
-    ${route.isNew ? '' : '<button class="btn danger wide" data-a="del-routine">Elimina scheda</button>'}`;
+    ${route.isNew ? '' : '<button class="btn soft wide" data-a="dup-routine">Duplica scheda</button><button class="btn danger wide" data-a="del-routine">Elimina scheda</button>'}`;
   },
 
   session() {
@@ -103,16 +104,16 @@ const views = {
       const last = lastSets(ex.name), note = lastNote(ex.name), adv = advice(ex, last);
       const nd = ex.sets.filter(s => s.done).length, cur = ex.sets.findIndex(s => !s.done);
       return `<div class="card x-card"><div class="row"><p class="x-name grow">${esc(ex.name)}</p><span class="x-count ${nd === ex.sets.length ? 'all' : ''}">${nd}/${ex.sets.length}</span><button class="icon-btn x-more" data-a="ex-menu" data-e="${ei}" aria-label="Opzioni per ${esc(ex.name)}">${ico('more')}</button></div>
-      <div class="x-chips"><span>${ex.sets.length} × ${esc(ex.reps || '–')}</span><span>Recupero ${ex.rest}s</span></div>
-      ${last ? `<div class="x-last"><p>Ultima volta<span>${ago(lastWhen(ex.name))}</span></p><div class="l-sets">${last.map((s, i) => `<div><i>${i + 1}ª serie</i>${s.w ? `<b>${fmt(s.w)}</b><u>kg</u><em>×</em>` : ''}<b>${s.r}</b><u>rep</u></div>`).join('')}</div></div>` : ''}
+      <div class="x-chips"><span>${work(ex).length} × ${esc(ex.reps || '–')}</span><span>Recupero ${ex.rest}s</span></div>
+      ${last ? `<div class="x-last"><p>Ultima volta<span>${ago(lastWhen(ex.name))}</span></p><div class="l-sets">${last.map((s, i) => `<div><i>${s.warm ? 'Riscaldamento' : last.slice(0, i + 1).filter(x => !x.warm).length + 'ª serie'}</i>${s.w ? `<b>${fmt(s.w)}</b><u>kg</u><em>×</em>` : ''}<b>${s.r}</b><u>rep</u></div>`).join('')}</div></div>` : ''}
       ${adv ? `<div class="x-up"><span class="grow"><b>${adv.w ? `Pronto a salire: prova ${fmt(adv.w)} kg` : 'Pronto a salire: prova una ripetizione in più'}</b>L’ultima volta hai chiuso tutte le serie${adv.w ? ` con ${fmt(adv.from)} kg` : ''}.</span><button data-a="adv-off" data-e="${ei}">${adv.w ? `Tengo ${fmt(adv.from)}` : 'No, uguale'}</button></div>` : ''}
       ${note ? `<div class="x-note"><span>📌 Nota · ${ago(note.t)}</span>${esc(note.text)}</div>` : ''}
       <div class="sets">
-      ${ex.sets.map((s, si) => { const p = hint(ex, si, last); return `<div class="set ${s.done ? 'done' : ''} ${si === cur ? 'cur' : ''}"><span class="n">${si + 1}</span>
+      ${ex.sets.map((s, si) => { const p = hint(ex, si, last); return `<div class="set ${s.done ? 'done' : ''} ${si === cur ? 'cur' : ''} ${s.warm ? 'warm' : ''}"><button class="n" data-a="warm" data-e="${ei}" data-s="${si}" aria-label="${s.warm ? 'Serie di riscaldamento: tocca per contarla come serie normale' : 'Tocca per segnarla come riscaldamento'}">${s.warm ? 'R' : ex.sets.slice(0, si + 1).filter(x => !x.warm).length}</button>
         <label class="fld"><input class="num" inputmode="decimal" data-f="w" data-e="${ei}" data-s="${si}" value="${esc(s.w)}" placeholder="${p.w == null ? '–' : fmt(p.w)}" aria-label="Kg"><i>kg</i></label>
         <label class="fld"><input class="num" inputmode="numeric" data-f="r" data-e="${ei}" data-s="${si}" value="${esc(s.r)}" placeholder="${esc(p.r ?? ex.reps ?? '')}" aria-label="Ripetizioni"><i>rep</i></label>
         <button class="check" data-a="check" data-e="${ei}" data-s="${si}" aria-label="Segna serie ${si + 1}">${ico('check')}</button></div>`; }).join('')}
-      </div><div class="set-tools">${ex.sets.length > 1 ? `<button data-a="set-del" data-e="${ei}">− Serie</button>` : ''}<button data-a="set-add" data-e="${ei}">+ Serie</button></div>
+      </div><div class="set-tools"><button class="w-add" data-a="warm-add" data-e="${ei}">+ Riscaldamento</button>${ex.sets.length > 1 ? `<button data-a="set-del" data-e="${ei}">− Serie</button>` : ''}<button data-a="set-add" data-e="${ei}">+ Serie</button></div>
       <label class="note-in">${ico('note')}<textarea data-f="note" data-e="${ei}" rows="1" maxlength="300" placeholder="${note ? 'Scrivi una nuova nota…' : 'Nota per la prossima volta…'}" aria-label="Nota">${esc(ex.note || '')}</textarea></label></div>`;
     }).join('')}
     <button class="btn ghost wide" data-a="x-add">+ Aggiungi esercizio</button>
@@ -144,17 +145,33 @@ const views = {
     <div class="stats"><div class="stat"><b>${mins(w.end - w.start).replace(' min', '')}</b><span>minuti</span></div><div class="stat"><b>${setCount(w)}</b><span>serie</span></div><div class="stat"><b>${fmt(Math.round(volume(w)))}</b><span>kg totali</span></div></div>
     <h2>Esercizi</h2>
     ${w.exercises.map(e => {
-      const prev = older.flatMap(o => o.exercises.filter(x => norm(x.name) === norm(e.name)).flatMap(x => x.sets.map(s => s.w || 0)));
-      const pr = prev.length && Math.max(...e.sets.map(s => s.w || 0)) > Math.max(...prev);
-      const hasW = e.sets.some(s => s.w), top = Math.max(...e.sets.map(s => hasW ? s.w || 0 : s.r));
-      const reps = e.sets.reduce((x, s) => x + s.r, 0), vol = e.sets.reduce((x, s) => x + (s.w || 0) * s.r, 0);
+      const ws = work(e), nw = e.sets.length - ws.length;
+      const prev = older.flatMap(o => o.exercises.filter(x => norm(x.name) === norm(e.name)).flatMap(x => work(x).map(s => s.w || 0)));
+      const pr = prev.length && ws.length && Math.max(...ws.map(s => s.w || 0)) > Math.max(...prev);
+      const hasW = e.sets.some(s => s.w), top = Math.max(...ws.map(s => hasW ? s.w || 0 : s.r));
+      const reps = ws.reduce((x, s) => x + s.r, 0), vol = ws.reduce((x, s) => x + (s.w || 0) * s.r, 0);
       return `<div class="card d-card"><p class="x-name">${esc(e.name)}${pr ? '<span class="badge">Record</span>' : ''}</p>
-      <p class="x-meta">${e.sets.length} serie · ${reps} rep${hasW ? ' · ' + fmt(Math.round(vol)) + ' kg totali' : ' · corpo libero'}</p>
+      <p class="x-meta">${ws.length} serie · ${reps} rep${hasW ? ' · ' + fmt(Math.round(vol)) + ' kg totali' : ' · corpo libero'}${nw ? ' · + ' + nw + ' di riscaldamento' : ''}</p>
       <div class="d-table ${hasW ? '' : 'no-w'}"><div class="d-row d-head"><span>#</span>${hasW ? '<span>Kg</span>' : ''}<span>Rep</span><span>Recupero</span></div>
-      ${e.sets.map((s, i) => `<div class="d-row ${(hasW ? s.w || 0 : s.r) === top ? 'top' : ''}"><span class="d-n">${i + 1}</span>${hasW ? `<b>${fmt(s.w || 0)}</b>` : ''}<b>${s.r}</b><span class="d-rest">${s.rest ? mmss(s.rest) : '–'}</span></div>`).join('')}</div>${e.note ? `<div class="x-note"><span>📌 Nota</span>${esc(e.note)}</div>` : ''}</div>`;
+      ${e.sets.map((s, i) => `<div class="d-row ${s.warm ? 'warm' : (hasW ? s.w || 0 : s.r) === top ? 'top' : ''}"><span class="d-n">${s.warm ? 'R' : e.sets.slice(0, i + 1).filter(x => !x.warm).length}</span>${hasW ? `<b>${fmt(s.w || 0)}</b>` : ''}<b>${s.r}</b><span class="d-rest">${s.rest ? mmss(s.rest) : '–'}</span></div>`).join('')}</div>${e.note ? `<div class="x-note"><span>📌 Nota</span>${esc(e.note)}</div>` : ''}</div>`;
     }).join('')}
     <button class="btn soft wide" data-a="fix" data-id="${w.id}">Correggi allenamento</button>
     <button class="btn danger wide" data-a="del-workout" data-id="${w.id}">Elimina allenamento</button>`;
+  },
+
+  done() {
+    const idx = S.history.findIndex(w => w.id === route.id), w = S.history[idx];
+    if (!w) { route = { view: 'home' }; return views.home(); }
+    const older = S.history.slice(idx + 1), before = older.find(o => gkey(o) === gkey(w)), recs = records(w, older);
+    const dv = before ? Math.round(volume(w) - volume(before)) : 0;
+    return `<div class="hero"><span class="h-ok">${ico('check')}</span><h1>Allenamento completato</h1><p>${esc(w.name)} · ${dateLong(w.start)}</p></div>
+    <div class="stats"><div class="stat"><b>${mins(w.end - w.start).replace(' min', '')}</b><span>minuti</span></div><div class="stat"><b>${setCount(w)}</b><span>serie</span></div><div class="stat"><b>${fmt(Math.round(volume(w)))}</b><span>kg totali</span></div></div>
+    ${before ? `<p class="vs ${dv > 0 ? 'up' : ''}">${dv > 0 ? `<b>+${fmt(dv)} kg</b> rispetto all’ultima volta (${ago(before.start)})` : dv < 0 ? `<b>${fmt(dv).replace('-', '−')} kg</b> rispetto all’ultima volta (${ago(before.start)})` : `Stessi kg totali dell’ultima volta (${ago(before.start)})`}</p>` : `<p class="vs">Prima volta con questa scheda: da qui in poi vedrai i confronti.</p>`}
+    <h2>${recs.length ? (recs.length === 1 ? 'Un record battuto' : recs.length + ' record battuti') : 'Record'}</h2>
+    ${recs.length ? recs.map(r => `<div class="card rec"><span class="r-ico">🏆</span><span class="grow"><b class="ellipsis">${esc(r.name)}</b><span>${r.was}</span></span><strong>${r.now}</strong></div>`).join('') : `<div class="card empty" style="padding:18px">Nessun record stavolta.<br>Ci sei stato, ed è questo che fa i risultati.</div>`}
+    <div style="height:8px"></div>
+    <button class="btn wide" data-a="home">Torna alla Home</button>
+    <button class="btn soft wide" data-a="detail" data-id="${w.id}">Vedi il dettaglio</button>`;
   },
 
   fix() {
@@ -163,7 +180,7 @@ const views = {
     <label class="field"><span>Giorno</span><input class="inp" type="date" data-f="hdate" value="${day}" max="${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}"></label>
     <h2>Esercizi</h2>
     ${d.exercises.map((e, ei) => `<div class="card x-card"><div class="row"><input class="inp grow" data-f="hname" data-e="${ei}" value="${esc(e.name)}" placeholder="Nome esercizio" list="names" autocomplete="off" autocapitalize="sentences" aria-label="Esercizio"><button class="icon-btn" data-a="fix-ex-del" data-e="${ei}" aria-label="Togli esercizio">${ico('x')}</button></div>
-      <div class="sets">${e.sets.map((st, si) => `<div class="set"><span class="n">${si + 1}</span>
+      <div class="sets">${e.sets.map((st, si) => `<div class="set ${st.warm ? 'warm' : ''}"><button class="n" data-a="fix-warm" data-e="${ei}" data-s="${si}" aria-label="${st.warm ? 'Riscaldamento: tocca per contarla come serie normale' : 'Tocca per segnarla come riscaldamento'}">${st.warm ? 'R' : e.sets.slice(0, si + 1).filter(x => !x.warm).length}</button>
         <label class="fld"><input class="num" inputmode="decimal" data-f="hw" data-e="${ei}" data-s="${si}" value="${esc(st.w)}" placeholder="–" aria-label="Kg"><i>kg</i></label>
         <label class="fld"><input class="num" inputmode="numeric" data-f="hr" data-e="${ei}" data-s="${si}" value="${esc(st.r)}" aria-label="Ripetizioni"><i>rep</i></label>
         <button class="icon-btn" data-a="fix-set-del" data-e="${ei}" data-s="${si}" aria-label="Togli serie ${si + 1}">${ico('x')}</button></div>`).join('')}</div>
@@ -176,10 +193,10 @@ const views = {
   },
 
   progress() {
-    const names = [...new Map(S.history.flatMap(w => w.exercises.map(e => [norm(e.name), e.name]))).values()];
+    const names = [...new Map(S.history.flatMap(w => w.exercises.filter(e => work(e).length).map(e => [norm(e.name), e.name]))).values()];
     if (!names.length) return `<h1>Progressi</h1><div class="card empty"><span class="leaf">📈</span>Dopo il primo allenamento vedrai qui grafici e record.</div>`;
     const sel = names.find(n => norm(n) === route.ex) || names[0], k = norm(sel), metric = route.metric || 'peso';
-    const pts = S.history.slice().reverse().map(w => { const sets = w.exercises.filter(e => norm(e.name) === k).flatMap(e => e.sets); return sets.length ? { t: w.start, sets } : null; }).filter(Boolean);
+    const pts = S.history.slice().reverse().map(w => { const sets = w.exercises.filter(e => norm(e.name) === k).flatMap(work); return sets.length ? { t: w.start, sets } : null; }).filter(Boolean);
     const all = pts.flatMap(p => p.sets);
     const best = all.reduce((a, s) => (s.w || 0) > (a.w || 0) || ((s.w || 0) === (a.w || 0) && s.r > a.r) ? s : a);
     const orm = Math.max(...all.map(s => (s.w || 0) * (1 + s.r / 30)));
@@ -207,18 +224,36 @@ const views = {
   }
 };
 
+/* record di un allenamento rispetto a tutti quelli prima: più peso, più rep allo stesso peso, più rep a corpo libero */
+function records(w, older) {
+  return w.exercises.map(e => {
+    const ws = work(e), prev = older.flatMap(o => o.exercises.filter(x => norm(x.name) === norm(e.name)).flatMap(work));
+    if (!ws.length || !prev.length) return null;
+    const top = Math.max(...ws.map(s => s.w || 0)), ptop = Math.max(...prev.map(s => s.w || 0));
+    const r = Math.max(...ws.filter(s => (s.w || 0) === top).map(s => s.r)), pr = Math.max(0, ...prev.filter(s => (s.w || 0) >= top).map(s => s.r));
+    if (top > ptop) return { name: e.name, now: fmt(top) + ' kg', was: 'Prima ' + fmt(ptop) + ' kg' };
+    if (top === ptop && r > pr) return { name: e.name, now: (top ? fmt(top) + ' kg × ' : '') + r + (top ? '' : ' rep'), was: 'Prima ' + (top ? '× ' : '') + pr + (top ? '' : ' rep') };
+    return null;
+  }).filter(Boolean);
+}
+
 /* progressione: se l'ultima volta ha chiuso tutte le serie previste al massimo delle ripetizioni, propone di salire */
 function advice(ex, last) {
   const m = /^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/.exec(ex.reps || '');
-  if (ex.noAdv || !m || !last || last.length < ex.sets.length) return null;
+  if (ex.noAdv || !m || !last) return null;
+  last = last.filter(s => !s.warm);
+  if (!last.length || last.length < work(ex).length) return null;
   const lo = +m[1], hi = +(m[2] || m[1]);
   if (!last.every(s => s.r >= hi)) return null;
   const top = Math.max(...last.map(s => s.w || 0));
   return top > 0 ? { w: top + 2.5, from: top, r: lo } : { plus: 1 };
 }
 function hint(ex, si, last) {
-  const prev = si > 0 && ex.sets[si - 1].done ? ex.sets[si - 1] : null, l = last ? last[Math.min(si, last.length - 1)] : null;
-  const tgt = /^\d+$/.test(ex.reps || '') ? +ex.reps : null, adv = advice(ex, last);
+  // riscaldamento e serie vere si confrontano ciascuno con i propri dell'ultima volta
+  const st = ex.sets[si], same = s => !s.warm === !st.warm, pool = last ? last.filter(same) : [];
+  const p = si > 0 ? ex.sets[si - 1] : null, prev = p && p.done && same(p) ? p : null;
+  const l = pool.length ? pool[Math.min(ex.sets.slice(0, si).filter(same).length, pool.length - 1)] : null;
+  const tgt = /^\d+$/.test(ex.reps || '') ? +ex.reps : null, adv = st.warm ? null : advice(ex, last);
   if (adv) return adv.w ? { w: (prev && num(prev.w)) ?? adv.w, r: adv.r } : { w: (prev && num(prev.w)) ?? null, r: l.r + adv.plus };
   return { w: (prev && num(prev.w)) ?? (l ? l.w : null), r: (l ? l.r : null) ?? (prev && num(prev.r)) ?? tgt };
 }
@@ -250,7 +285,7 @@ function render(top) {
   app.innerHTML = views[route.view]();
   const v = route.view, full = v === 'session' || v === 'edit' || v === 'fix';
   tabsEl.hidden = full; document.body.classList.toggle('tabbed', !full);
-  tabsEl.innerHTML = TABS.map(([id, l, i]) => `<button class="tab ${(v === 'detail' ? 'history' : v) === id ? 'on' : ''}" data-a="tab" data-v="${id}">${ico(i)}${l}</button>`).join('');
+  tabsEl.innerHTML = TABS.map(([id, l, i]) => `<button class="tab ${(v === 'detail' ? 'history' : v === 'done' ? 'home' : v) === id ? 'on' : ''}" data-a="tab" data-v="${id}">${ico(i)}${l}</button>`).join('');
   app.querySelectorAll('textarea').forEach(grow);
   app.querySelectorAll('.num').forEach(fit);
   if (top) window.scrollTo(0, 0);
@@ -265,6 +300,15 @@ function sheet({ title, text = '', ok, danger, onOk, cancel = 'Indietro' }) {
   sheetEl.innerHTML = `<div class="sheet-bg" data-a="sheet-close"></div><div class="sheet-card"><h3>${esc(title)}</h3><p>${esc(text)}</p>
   ${ok ? `<button class="btn wide ${danger ? 'soft' : ''}" ${danger ? 'style="color:var(--danger)"' : ''} data-a="sheet-ok">${esc(ok)}</button>` : ''}<button class="btn soft wide" data-a="sheet-close">${esc(cancel)}</button></div>`;
   sheetEl.hidden = false;
+}
+
+// avviso in basso con "Annulla", visibile per qualche secondo dopo un'eliminazione
+let undoCb = null, undoT = 0;
+const toastEl = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'toast', hidden: true }));
+function undo(text, fn) {
+  clearTimeout(undoT); undoCb = fn;
+  toastEl.innerHTML = `<span class="grow">${esc(text)}</span><button data-a="undo">Annulla</button>`; toastEl.hidden = false;
+  undoT = setTimeout(() => { toastEl.hidden = true; undoCb = null; }, 7000);
 }
 
 // menu a più scelte: voci = [etichetta, azione, rosso?]
@@ -290,7 +334,7 @@ function ask(title, text, ok, cb) {
 function reshape(fn) {
   const a = S.active, t = a.timer, st = t && a.exercises[t.ei] && a.exercises[t.ei].sets[t.si];
   fn();
-  if (t) { t.ei = t.si = -1; a.exercises.forEach((e, i) => { const j = e.sets.indexOf(st); if (j >= 0) { t.ei = i; t.si = j; } }); }
+  if (t) { t.ei = t.si = -1; a.exercises.forEach((e, i) => { const j = e.sets.indexOf(st); if (j >= 0) { t.ei = i; t.si = j; } }); if (t.ei < 0) { delete a.timer; hideTimer(); } }
   save(); render();
 }
 function newEx(name, base, n) {
@@ -316,7 +360,7 @@ function xRemove(i) {
 }
 
 /* ---------- timer di recupero ---------- */
-let flash = 0, actx = null;
+let flash = 0, actx = null, overAt = 0;   // overAt: quando è scaduto un recupero finito mentre l'app non era in primo piano
 function unlockAudio() { if (!S.settings.sound) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { } }
 function beep() {
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
@@ -326,25 +370,27 @@ function beep() {
 }
 function startTimer(sec, ei, si) { S.active.timer = { end: Date.now() + sec * 1000, total: sec, ei, si }; drawTimer(); }
 function drawTimer() {
-  clearTimeout(flash); timerEl.className = ''; timerEl.hidden = false;
+  clearTimeout(flash); overAt = 0; timerEl.className = ''; timerEl.hidden = false;
   timerEl.innerHTML = `<div class="t-fill"></div><button class="t-main" data-a="resume"><span class="t-label">Recupero</span><span class="t-time"></span></button>
   <button class="t-btn" data-a="t-adj" data-d="-15">−15</button><button class="t-btn" data-a="t-adj" data-d="15">+15</button><button class="t-btn" data-a="t-skip">Salta</button>`;
   tick();
 }
-function hideTimer() { clearTimeout(flash); timerEl.hidden = true; }
+function hideTimer() { clearTimeout(flash); overAt = 0; timerEl.hidden = true; }
 function endTimer(natural) {
   const t = S.active && S.active.timer; if (!t) return;
   const ex = S.active.exercises[t.ei], st = ex && ex.sets[t.si];
   if (st) st.rest = natural ? t.total : Math.max(0, Math.round(t.total - (t.end - Date.now()) / 1000));
   delete S.active.timer; save();
   if (!natural) return hideTimer();
-  beep(); timerEl.className = 'over';
-  timerEl.innerHTML = `<button class="t-main" data-a="t-close"><span class="t-label">Recupero finito</span><span class="t-time">Via!</span></button>`;
-  flash = setTimeout(hideTimer, 6000);
+  const late = Date.now() - t.end > 4000;   // era scaduto mentre guardava altro: resta finché non lo tocca, e dice da quanto
+  beep(); timerEl.className = 'over'; clearTimeout(flash); overAt = late ? t.end : 0;
+  timerEl.innerHTML = `<button class="t-main" data-a="t-close"><span class="t-label">${late ? 'Recupero finito da' : 'Recupero finito'}</span><span class="t-time">${late ? mmss(Math.floor((Date.now() - t.end) / 1000)) : 'Via!'}</span></button>${late ? '<button class="t-btn" data-a="t-close">Ok</button>' : ''}`;
+  if (!late) flash = setTimeout(hideTimer, 6000);
 }
 function tick() {
   const el = $('#elapsed'); if (el && S.active) el.textContent = clock(Date.now() - S.active.start);
-  const t = S.active && S.active.timer; if (!t) return;
+  const t = S.active && S.active.timer;
+  if (!t) { if (overAt && !timerEl.hidden) timerEl.querySelector('.t-time').textContent = mmss(Math.floor((Date.now() - overAt) / 1000)); return; }
   const left = t.end - Date.now(); if (left <= 0) return endTimer(true);
   timerEl.querySelector('.t-time').textContent = mmss(Math.ceil(left / 1000));
   timerEl.querySelector('.t-fill').style.transform = `scaleX(${Math.min(1, left / (t.total * 1000))})`;
@@ -361,14 +407,19 @@ async function wake() {
 /* ---------- azioni ---------- */
 const blankEx = () => ({ id: uid(), name: '', sets: 3, reps: '10', rest: S.settings.defaultRest });
 function beginWorkout(r) {
-  S.active = { routineId: r.id, name: r.name, start: Date.now(), exercises: r.exercises.map(e => ({ name: e.name, reps: e.reps, rest: e.rest, sets: Array.from({ length: e.sets }, () => ({ w: '', r: '', done: false })) })) };
+  S.active = { routineId: r.id, name: r.name, start: Date.now(), exercises: r.exercises.map(e => { const nw = (lastSets(e.name) || []).filter(s => s.warm).length;   // riparte con il riscaldamento dell'ultima volta
+    return { name: e.name, reps: e.reps, rest: e.rest, sets: Array.from({ length: nw + e.sets }, (_, i) => ({ w: '', r: '', done: false, ...(i < nw ? { warm: true } : {}) })) }; }) };
   save(); hideTimer(); go('session');
 }
 function saveWorkout() {
   const a = S.active;
-  const exercises = a.exercises.map(e => ({ name: e.name, note: (e.note || '').trim(), sets: e.sets.filter(s => s.done).map(s => ({ w: num(s.w) || 0, r: num(s.r) || 0, rest: s.rest || 0 })) })).filter(e => e.sets.length);
+  const exercises = a.exercises.map(e => ({ name: e.name, note: (e.note || '').trim(), sets: e.sets.filter(s => s.done).map(s => ({ w: num(s.w) || 0, r: num(s.r) || 0, rest: s.rest || 0, ...(s.warm ? { warm: true } : {}) })) })).filter(e => e.sets.length);
   const w = { id: uid(), routineId: a.routineId, name: a.name, start: a.start, end: Date.now(), exercises };
-  S.history.unshift(w); S.active = null; histOpen = gkey(w); save(); hideTimer(); go('detail', { id: w.id });
+  S.history.unshift(w); S.active = null; histOpen = gkey(w); save(); hideTimer(); go('done', { id: w.id });
+}
+function dropActive() {
+  const a = S.active; S.active = null; save(); hideTimer(); go('home');
+  if (a && a.exercises.some(e => e.sets.some(s => s.done))) undo('Allenamento annullato', () => { if (S.active) return; delete a.timer; S.active = a; save(); go('session'); });
 }
 const move = (arr, i, d) => { const [x] = arr.splice(i, 1); arr.splice(i + d, 0, x); };
 
@@ -388,7 +439,12 @@ const actions = {
     const i = S.routines.findIndex(r => r.id === d.id); if (i < 0) S.routines.push(d); else S.routines[i] = d;
     save(); go('home');
   },
-  'del-routine': () => sheet({ title: 'Eliminare la scheda?', text: 'Gli allenamenti già fatti restano nello storico.', ok: 'Elimina', danger: true, onOk: () => { S.routines = S.routines.filter(r => r.id !== route.draft.id); save(); go('home'); } }),
+  'dup-routine': () => { const c = JSON.parse(JSON.stringify(route.draft)); c.id = uid(); c.name = (c.name.trim() || 'Scheda') + ' (copia)'; c.exercises.forEach(e => e.id = uid()); go('edit', { isNew: true, draft: c }); },
+  'del-routine': () => sheet({ title: 'Eliminare la scheda?', text: 'Gli allenamenti già fatti restano nello storico.', ok: 'Elimina', danger: true, onOk: () => {
+    const i = S.routines.findIndex(r => r.id === route.draft.id), r = S.routines[i]; if (i < 0) return go('home');
+    S.routines.splice(i, 1); save(); go('home');
+    undo('Scheda eliminata', () => { S.routines.splice(Math.min(i, S.routines.length), 0, r); save(); go('home'); });
+  } }),
   start: d => {
     const r = S.routines.find(x => x.id === d.id);
     if (S.active) sheet({ title: 'Hai già un allenamento in corso', text: 'Iniziandone uno nuovo perdi quello aperto.', ok: 'Inizia comunque', danger: true, onOk: () => beginWorkout(r) }); else beginWorkout(r);
@@ -421,32 +477,39 @@ const actions = {
     reshape(() => S.active.exercises.push(newEx(name))); showCard(S.active.exercises.length - 1);
   }),
   'adv-off': d => { S.active.exercises[+d.e].noAdv = true; save(); render(); },
+  warm: d => { const st = S.active.exercises[+d.e].sets[+d.s]; if (st.warm) delete st.warm; else st.warm = true; save(); render(); },
+  'warm-add': d => reshape(() => { const ss = S.active.exercises[+d.e].sets; let i = 0; while (ss[i] && ss[i].warm) i++; ss.splice(i, 0, { w: '', r: '', done: false, warm: true }); }),
   'set-add': d => { S.active.exercises[+d.e].sets.push({ w: '', r: '', done: false }); save(); render(); },
   'set-del': d => reshape(() => S.active.exercises[+d.e].sets.pop()),
   't-adj': d => { const t = S.active.timer; if (!t) return; t.end += d.d * 1000; t.total = Math.max(1, t.total + +d.d); save(); tick(); },
   't-skip': () => endTimer(false), 't-close': hideTimer,
   finish: () => {
     const all = S.active.exercises.flatMap(e => e.sets), done = all.filter(s => s.done).length;
-    if (!done) return sheet({ title: 'Nessuna serie segnata', text: 'Non c\'è niente da salvare. Vuoi annullare l\'allenamento?', ok: 'Annulla allenamento', danger: true, onOk: () => { S.active = null; save(); hideTimer(); go('home'); }, cancel: 'Continua' });
+    if (!done) return sheet({ title: 'Nessuna serie segnata', text: 'Non c\'è niente da salvare. Vuoi annullare l\'allenamento?', ok: 'Annulla allenamento', danger: true, onOk: dropActive, cancel: 'Continua' });
     sheet({ title: done < all.length ? 'Terminare qui?' : 'Ottimo lavoro!', text: `Hai completato ${done} serie su ${all.length}.`, ok: 'Salva allenamento', onOk: saveWorkout, cancel: 'Continua' });
   },
-  discard: () => sheet({ title: 'Annullare l\'allenamento?', text: 'Le serie segnate finora non verranno salvate.', ok: 'Annulla allenamento', danger: true, onOk: () => { S.active = null; save(); hideTimer(); go('home'); }, cancel: 'Continua' }),
+  discard: () => sheet({ title: 'Annullare l\'allenamento?', text: 'Le serie segnate finora non verranno salvate.', ok: 'Annulla allenamento', danger: true, onOk: dropActive, cancel: 'Continua' }),
   group: d => { histOpen = histOpen === d.k ? null : d.k; render(); },
   detail: d => go('detail', { id: d.id }),
   fix: d => { const w = S.history.find(x => x.id === d.id); if (!w) return; const c = JSON.parse(JSON.stringify(w)); c.exercises.forEach(e => e.sets.forEach(st => { st.w = st.w ? fmt(st.w) : ''; st.r = String(st.r); })); go('fix', { draft: c }); },
   'fix-set-add': d => { const ss = route.draft.exercises[+d.e].sets, l = ss[ss.length - 1]; ss.push({ w: l ? l.w : '', r: l ? l.r : '', rest: 0 }); render(); },
+  'fix-warm': d => { const st = route.draft.exercises[+d.e].sets[+d.s]; if (st.warm) delete st.warm; else st.warm = true; render(); },
   'fix-set-del': d => { route.draft.exercises[+d.e].sets.splice(+d.s, 1); render(); },
   'fix-ex-del': d => { route.draft.exercises.splice(+d.e, 1); render(); },
   'fix-ex-add': () => { route.draft.exercises.push({ name: '', note: '', sets: [{ w: '', r: '', rest: 0 }] }); render(); const i = app.querySelectorAll('[data-f=hname]'); i[i.length - 1].focus(); },
   'fix-save': () => {
     const d = route.draft;
-    const exercises = d.exercises.map(e => ({ name: e.name.trim(), note: (e.note || '').trim(), sets: e.sets.filter(st => num(st.r) > 0).map(st => ({ w: num(st.w) || 0, r: num(st.r), rest: st.rest || 0 })) })).filter(e => e.name && e.sets.length);
+    const exercises = d.exercises.map(e => ({ name: e.name.trim(), note: (e.note || '').trim(), sets: e.sets.filter(st => num(st.r) > 0).map(st => ({ w: num(st.w) || 0, r: num(st.r), rest: st.rest || 0, ...(st.warm ? { warm: true } : {}) })) })).filter(e => e.name && e.sets.length);
     if (!exercises.length) return sheet({ title: 'Non resta niente da salvare', text: 'Serve almeno un esercizio con un nome e una serie con le ripetizioni. Se vuoi toglierlo dallo storico, usa “Elimina allenamento”.', cancel: 'Ok' });
     const i = S.history.findIndex(w => w.id === d.id); if (i < 0) return go('history');
     S.history[i] = { id: d.id, routineId: d.routineId, name: d.name, start: d.start, end: d.end, exercises };
     S.history.sort((a, b) => b.start - a.start); save(); go('detail', { id: d.id });
   },
-  'del-workout': d => sheet({ title: 'Eliminare questo allenamento?', text: 'Non potrai recuperarlo.', ok: 'Elimina', danger: true, onOk: () => { S.history = S.history.filter(w => w.id !== d.id); save(); go('history'); } }),
+  undo: () => { const cb = undoCb; clearTimeout(undoT); toastEl.hidden = true; undoCb = null; if (cb) cb(); },
+  'del-workout': d => sheet({ title: 'Eliminare questo allenamento?', text: 'Sparisce da storico, grafici e record.', ok: 'Elimina', danger: true, onOk: () => {
+    const w = S.history.find(x => x.id === d.id); S.history = S.history.filter(x => x.id !== d.id); save(); go('history');
+    if (w) undo('Allenamento eliminato', () => { S.history.push(w); S.history.sort((a, b) => b.start - a.start); save(); go('detail', { id: w.id }); });
+  } }),
   pick: d => { route.ex = d.ex; render(); }, metric: d => { route.metric = d.m; render(); },
   sound: () => { S.settings.sound = !S.settings.sound; save(); render(); },
   export: async () => {

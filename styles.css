@@ -232,3 +232,29 @@ input[type=date].inp{-webkit-appearance:none;appearance:none;display:block;text-
 .l-sets b{font-size:18px;font-weight:700;color:var(--ink);min-width:26px;text-align:right}
 .l-sets u{text-decoration:none;font-size:13px;font-weight:600;color:var(--muted);width:24px}
 .l-sets em{font-style:normal;color:var(--primary);font-weight:700;margin:0 2px}
+
+/* annulla */
+#toast{position:fixed;left:12px;right:12px;bottom:calc(var(--sab) + 84px);z-index:60;max-width:536px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:16px;background:var(--bar);color:#fff;font-weight:600;box-shadow:0 10px 30px rgba(40,20,8,.35);animation:down .25s}
+#toast[hidden]{display:none}
+#toast button{height:40px;padding:0 16px;border-radius:12px;background:rgba(255,255,255,.16);color:#FFD9B8;font-weight:700}
+body.tabbed #toast{bottom:calc(var(--tab) + var(--sab) + 84px)}
+/* riscaldamento */
+.set .n{cursor:pointer}
+.set.warm .n,.d-row.warm .d-n{background:#FFE2B8;color:#8A5A10}
+.set.warm .fld{border-style:dashed}
+.d-row.warm b{font-weight:500;color:var(--muted)}
+.set-tools{flex-wrap:wrap}
+.set-tools .w-add{margin-right:auto;background:none;padding:0 4px;color:var(--muted)}
+/* riepilogo */
+.hero{text-align:center;padding:14px 0 18px}
+.hero h1{margin:14px 0 4px;font-size:28px}
+.hero p{margin:0;color:var(--muted);text-transform:capitalize}
+.h-ok{display:grid;place-items:center;width:84px;height:84px;margin:0 auto;border-radius:50%;background:var(--grad);color:#fff;box-shadow:0 12px 30px rgba(178,90,36,.4);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+.h-ok svg{width:44px;height:44px;stroke-width:2.6}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+.vs{margin:12px 2px 0;text-align:center;color:var(--muted);font-size:15.5px}
+.vs b{color:var(--ink)}.vs.up b{color:var(--ok)}
+.rec{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px}
+.rec .r-ico{font-size:24px}
+.rec .grow{min-width:0}.rec .grow b{display:block}.rec .grow span{font-size:14px;color:var(--muted)}
+.rec strong{font:700 19px var(--serif);color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}

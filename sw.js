@@ -1,5 +1,5 @@
 // Cambia il numero di versione quando pubblichi un aggiornamento.
-const CACHE = 'allenamento-v22';
+const CACHE = 'allenamento-v23';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
