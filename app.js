@@ -151,7 +151,26 @@ const views = {
       <div class="d-table ${hasW ? '' : 'no-w'}"><div class="d-row d-head"><span>#</span>${hasW ? '<span>Kg</span>' : ''}<span>Rep</span><span>Recupero</span></div>
       ${e.sets.map((s, i) => `<div class="d-row ${(hasW ? s.w || 0 : s.r) === top ? 'top' : ''}"><span class="d-n">${i + 1}</span>${hasW ? `<b>${fmt(s.w || 0)}</b>` : ''}<b>${s.r}</b><span class="d-rest">${s.rest ? mmss(s.rest) : '–'}</span></div>`).join('')}</div>${e.note ? `<div class="x-note"><span>📌 Nota</span>${esc(e.note)}</div>` : ''}</div>`;
     }).join('')}
+    <button class="btn soft wide" data-a="fix" data-id="${w.id}">Correggi allenamento</button>
     <button class="btn danger wide" data-a="del-workout" data-id="${w.id}">Elimina allenamento</button>`;
+  },
+
+  fix() {
+    const d = route.draft, day = new Date(d.start - new Date(d.start).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    return `<div class="topbar"><button class="icon-btn" data-a="detail" data-id="${d.id}" aria-label="Annulla">${ico('back')}</button><h3>Correggi allenamento</h3><span style="width:44px"></span></div>
+    <label class="field"><span>Giorno</span><input class="inp" type="date" data-f="hdate" value="${day}" max="${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}"></label>
+    <h2>Esercizi</h2>
+    ${d.exercises.map((e, ei) => `<div class="card x-card"><div class="row"><input class="inp grow" data-f="hname" data-e="${ei}" value="${esc(e.name)}" placeholder="Nome esercizio" list="names" autocomplete="off" autocapitalize="sentences" aria-label="Esercizio"><button class="icon-btn" data-a="fix-ex-del" data-e="${ei}" aria-label="Togli esercizio">${ico('x')}</button></div>
+      <div class="sets">${e.sets.map((st, si) => `<div class="set"><span class="n">${si + 1}</span>
+        <label class="fld"><input class="num" inputmode="decimal" data-f="hw" data-e="${ei}" data-s="${si}" value="${esc(st.w)}" placeholder="–" aria-label="Kg"><i>kg</i></label>
+        <label class="fld"><input class="num" inputmode="numeric" data-f="hr" data-e="${ei}" data-s="${si}" value="${esc(st.r)}" aria-label="Ripetizioni"><i>rep</i></label>
+        <button class="icon-btn" data-a="fix-set-del" data-e="${ei}" data-s="${si}" aria-label="Togli serie ${si + 1}">${ico('x')}</button></div>`).join('')}</div>
+      <div class="set-tools"><button data-a="fix-set-add" data-e="${ei}">+ Serie</button></div>
+      <label class="note-in">${ico('note')}<textarea data-f="hnote" data-e="${ei}" rows="1" maxlength="300" placeholder="Nota…" aria-label="Nota">${esc(e.note || '')}</textarea></label></div>`).join('')}
+    <datalist id="names">${knownNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <button class="btn ghost wide" data-a="fix-ex-add">+ Aggiungi esercizio</button>
+    <div style="height:18px"></div>
+    <button class="btn wide" data-a="fix-save">Salva correzioni</button>`;
   },
 
   progress() {
@@ -214,12 +233,14 @@ function chart(pts, unit, intOnly) {
 
 const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
 const TABS = [['home', 'Schede', 'list'], ['history', 'Storico', 'clock'], ['progress', 'Progressi', 'chart'], ['settings', 'Altro', 'gear']];
+const fit = el => el.classList.toggle('long', el.value.length > 4);   // numeri lunghi (es. 102,5): carattere più piccolo, così non vengono tagliati
 function render(top) {
   app.innerHTML = views[route.view]();
-  const v = route.view, full = v === 'session' || v === 'edit';
+  const v = route.view, full = v === 'session' || v === 'edit' || v === 'fix';
   tabsEl.hidden = full; document.body.classList.toggle('tabbed', !full);
   tabsEl.innerHTML = TABS.map(([id, l, i]) => `<button class="tab ${(v === 'detail' ? 'history' : v) === id ? 'on' : ''}" data-a="tab" data-v="${id}">${ico(i)}${l}</button>`).join('');
   app.querySelectorAll('textarea').forEach(grow);
+  app.querySelectorAll('.num').forEach(fit);
   if (top) window.scrollTo(0, 0);
   const on = app.querySelector('.chip.on'); if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16;
   wake();
@@ -399,6 +420,19 @@ const actions = {
   discard: () => sheet({ title: 'Annullare l\'allenamento?', text: 'Le serie segnate finora non verranno salvate.', ok: 'Annulla allenamento', danger: true, onOk: () => { S.active = null; save(); hideTimer(); go('home'); }, cancel: 'Continua' }),
   group: d => { histOpen = histOpen === d.k ? null : d.k; render(); },
   detail: d => go('detail', { id: d.id }),
+  fix: d => { const w = S.history.find(x => x.id === d.id); if (!w) return; const c = JSON.parse(JSON.stringify(w)); c.exercises.forEach(e => e.sets.forEach(st => { st.w = st.w ? fmt(st.w) : ''; st.r = String(st.r); })); go('fix', { draft: c }); },
+  'fix-set-add': d => { const ss = route.draft.exercises[+d.e].sets, l = ss[ss.length - 1]; ss.push({ w: l ? l.w : '', r: l ? l.r : '', rest: 0 }); render(); },
+  'fix-set-del': d => { route.draft.exercises[+d.e].sets.splice(+d.s, 1); render(); },
+  'fix-ex-del': d => { route.draft.exercises.splice(+d.e, 1); render(); },
+  'fix-ex-add': () => { route.draft.exercises.push({ name: '', note: '', sets: [{ w: '', r: '', rest: 0 }] }); render(); const i = app.querySelectorAll('[data-f=hname]'); i[i.length - 1].focus(); },
+  'fix-save': () => {
+    const d = route.draft;
+    const exercises = d.exercises.map(e => ({ name: e.name.trim(), note: (e.note || '').trim(), sets: e.sets.filter(st => num(st.r) > 0).map(st => ({ w: num(st.w) || 0, r: num(st.r), rest: st.rest || 0 })) })).filter(e => e.name && e.sets.length);
+    if (!exercises.length) return sheet({ title: 'Non resta niente da salvare', text: 'Serve almeno un esercizio con un nome e una serie con le ripetizioni. Se vuoi toglierlo dallo storico, usa “Elimina allenamento”.', cancel: 'Ok' });
+    const i = S.history.findIndex(w => w.id === d.id); if (i < 0) return go('history');
+    S.history[i] = { id: d.id, routineId: d.routineId, name: d.name, start: d.start, end: d.end, exercises };
+    S.history.sort((a, b) => b.start - a.start); save(); go('detail', { id: d.id });
+  },
   'del-workout': d => sheet({ title: 'Eliminare questo allenamento?', text: 'Non potrai recuperarlo.', ok: 'Elimina', danger: true, onOk: () => { S.history = S.history.filter(w => w.id !== d.id); save(); go('history'); } }),
   pick: d => { route.ex = d.ex; render(); }, metric: d => { route.metric = d.m; render(); },
   sound: () => { S.settings.sound = !S.settings.sound; save(); render(); },
@@ -417,8 +451,13 @@ const actions = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled && actions[b.dataset.a]) actions[b.dataset.a](b.dataset, b); });
 document.addEventListener('input', e => {
   const t = e.target, f = t.dataset.f; if (!f) return;
+  if (t.classList.contains('num')) fit(t);
   if (f === 'w' || f === 'r') { S.active.exercises[+t.dataset.e].sets[+t.dataset.s][f] = t.value.trim(); save(); }
   else if (f === 'note') { S.active.exercises[+t.dataset.e].note = t.value; save(); grow(t); }
+  else if (f === 'hw' || f === 'hr') route.draft.exercises[+t.dataset.e].sets[+t.dataset.s][f[1]] = t.value.trim();
+  else if (f === 'hname') route.draft.exercises[+t.dataset.e].name = t.value;
+  else if (f === 'hnote') { route.draft.exercises[+t.dataset.e].note = t.value; grow(t); }
+  else if (f === 'hdate') { const n = t.value && new Date(t.value + 'T00:00'), o = new Date(route.draft.start); if (n && !isNaN(n)) { n.setHours(o.getHours(), o.getMinutes(), o.getSeconds()); const dl = n.getTime() - route.draft.start; route.draft.start += dl; route.draft.end += dl; } }
   else if (f === 'rname') route.draft.name = t.value;
   else if (f === 'defrest') { const n = num(t.value); if (n != null && n >= 0) { S.settings.defaultRest = Math.round(n); save(); } }
   else { const ex = route.draft.exercises[+t.dataset.i]; ex[{ ename: 'name', esets: 'sets', ereps: 'reps', erest: 'rest' }[f]] = t.value; }
@@ -427,7 +466,7 @@ document.addEventListener('input', e => {
 let drag = null;
 const ROW = 38;   // pixel di trascinamento per ogni scatto
 // campo: [passo, minimo, unità, massimo]
-const WHEEL = { w: [2.5, 0, 'kg'], r: [1, 1, 'rep'], esets: [1, 1, 'serie', 12], ereps: [1, 1, 'rep'], erest: [15, 0, 'sec'], defrest: [15, 0, 'sec'] };
+const WHEEL = { w: [2.5, 0, 'kg'], r: [1, 1, 'rep'], hw: [2.5, 0, 'kg'], hr: [1, 1, 'rep'], esets: [1, 1, 'serie', 12], ereps: [1, 1, 'rep'], erest: [15, 0, 'sec'], defrest: [15, 0, 'sec'] };
 function dragStart(target, y) {
   if (drag) dragEnd();   // non deve mai restarne una aperta
   if (!target.closest) return;

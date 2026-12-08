@@ -217,3 +217,7 @@ ol.steps li{margin-bottom:4px}
 @keyframes up{from{transform:translateY(100%)}}
 
 .bk{border-left:4px solid var(--primary);margin-bottom:14px}.bk p{margin:4px 0 12px;color:var(--muted);font-size:15px;line-height:1.4}.bk .row{gap:8px}
+
+input[type=date].inp{-webkit-appearance:none;appearance:none;display:block;text-align:left;line-height:47px;color:var(--ink);font-family:inherit;min-width:0}
+.num.long{font-size:18px;letter-spacing:-.02em}
+.fld{padding:0 8px}
