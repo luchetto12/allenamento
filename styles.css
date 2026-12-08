@@ -207,5 +207,11 @@ ol.steps li{margin-bottom:4px}
   padding:24px 18px calc(var(--sab) + 18px);animation:up .25s cubic-bezier(.2,.9,.3,1)}
 .sheet-card p{color:var(--muted);margin:8px 0 18px}
 .sheet-card .btn{margin-top:8px}
+.btn.plain{background:none;box-shadow:none;color:var(--muted)}
+#sheet.top{align-items:flex-start}
+#sheet.top .sheet-card{border-radius:0 0 26px 26px;padding:calc(var(--sat) + 22px) 18px 18px;animation:down .25s cubic-bezier(.2,.9,.3,1)}
+@keyframes down{from{transform:translateY(-100%)}}
+.x-more{margin:-8px -10px -8px -4px;color:var(--muted)}
+.x-more svg{fill:currentColor}
 @keyframes fade{from{opacity:0}}
 @keyframes up{from{transform:translateY(100%)}}

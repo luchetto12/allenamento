@@ -20,7 +20,7 @@ const setTxt = s => (s.w ? fmt(s.w) + ' kg × ' : '') + s.r + (s.w ? '' : ' rep'
 
 const ICO = {
   back: '<path d="M15 5l-7 7 7 7"/>', up: '<path d="M6 15l6-6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', note: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/>', chev: '<path d="M9 5l7 7-7 7"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', note: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/>', chev: '<path d="M9 5l7 7-7 7"/>', more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
   list: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   chart: '<path d="M4 19h16M7 15l3.5-4 3 2.5L18 7"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'
@@ -94,7 +94,7 @@ const views = {
     ${a.exercises.map((ex, ei) => {
       const last = lastSets(ex.name), note = lastNote(ex.name);
       const nd = ex.sets.filter(s => s.done).length, cur = ex.sets.findIndex(s => !s.done);
-      return `<div class="card x-card"><div class="row"><p class="x-name grow">${esc(ex.name)}</p><span class="x-count ${nd === ex.sets.length ? 'all' : ''}">${nd}/${ex.sets.length}</span></div>
+      return `<div class="card x-card"><div class="row"><p class="x-name grow">${esc(ex.name)}</p><span class="x-count ${nd === ex.sets.length ? 'all' : ''}">${nd}/${ex.sets.length}</span><button class="icon-btn x-more" data-a="ex-menu" data-e="${ei}" aria-label="Opzioni per ${esc(ex.name)}">${ico('more')}</button></div>
       <div class="x-chips"><span>${ex.sets.length} × ${esc(ex.reps || '–')}</span><span>Recupero ${ex.rest}s</span></div>
       ${last ? `<p class="x-last"><span>Ultima volta</span>${last.map(s => (s.w ? fmt(s.w) + '×' : '') + s.r).join(' · ')}</p>` : ''}
       ${note ? `<div class="x-note"><span>📌 Nota · ${ago(note.t)}</span>${esc(note.text)}</div>` : ''}
@@ -106,6 +106,8 @@ const views = {
       </div><div class="set-tools">${ex.sets.length > 1 ? `<button data-a="set-del" data-e="${ei}">− Serie</button>` : ''}<button data-a="set-add" data-e="${ei}">+ Serie</button></div>
       <label class="note-in">${ico('note')}<textarea data-f="note" data-e="${ei}" rows="1" maxlength="300" placeholder="${note ? 'Scrivi una nuova nota…' : 'Nota per la prossima volta…'}" aria-label="Nota">${esc(ex.note || '')}</textarea></label></div>`;
     }).join('')}
+    <button class="btn ghost wide" data-a="x-add">+ Aggiungi esercizio</button>
+    <div style="height:18px"></div>
     <button class="btn wide" data-a="finish">Termina allenamento</button>
     <button class="btn danger wide" data-a="discard">Annulla allenamento</button>`;
   },
@@ -219,10 +221,58 @@ function render(top) {
 /* ---------- foglio di conferma ---------- */
 let sheetCb = null;
 function sheet({ title, text = '', ok, danger, onOk, cancel = 'Indietro' }) {
-  sheetCb = onOk;
+  sheetCb = onOk; sheetEl.className = '';
   sheetEl.innerHTML = `<div class="sheet-bg" data-a="sheet-close"></div><div class="sheet-card"><h3>${esc(title)}</h3><p>${esc(text)}</p>
   ${ok ? `<button class="btn wide ${danger ? 'soft' : ''}" ${danger ? 'style="color:var(--danger)"' : ''} data-a="sheet-ok">${esc(ok)}</button>` : ''}<button class="btn soft wide" data-a="sheet-close">${esc(cancel)}</button></div>`;
   sheetEl.hidden = false;
+}
+
+// menu a più scelte: voci = [etichetta, azione, rosso?]
+let menuCbs = [];
+function menu(title, text, items) {
+  menuCbs = items.map(i => i[1]); sheetEl.className = '';
+  sheetEl.innerHTML = `<div class="sheet-bg" data-a="sheet-close"></div><div class="sheet-card"><h3>${esc(title)}</h3><p>${esc(text)}</p>
+  ${items.map((it, i) => `<button class="btn soft wide" ${it[2] ? 'style="color:var(--danger)"' : ''} data-a="menu-pick" data-i="${i}">${esc(it[0])}</button>`).join('')}<button class="btn wide plain" data-a="sheet-close">Chiudi</button></div>`;
+  sheetEl.hidden = false;
+}
+// richiesta del nome di un esercizio; il foglio sta in alto, così la tastiera non lo copre
+function ask(title, text, ok, cb) {
+  sheetCb = () => cb($('#ask-in').value.trim()); sheetEl.className = 'top';
+  sheetEl.innerHTML = `<div class="sheet-bg" data-a="sheet-close"></div><div class="sheet-card"><h3>${esc(title)}</h3><p>${esc(text)}</p>
+  <input id="ask-in" class="inp" list="ask-names" placeholder="Es. Panca piana" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-label="Nome esercizio">
+  <datalist id="ask-names">${knownNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+  <button class="btn wide" data-a="sheet-ok">${esc(ok)}</button><button class="btn soft wide" data-a="sheet-close">Annulla</button></div>`;
+  sheetEl.hidden = false; $('#ask-in').focus();
+}
+
+/* ---------- modifiche agli esercizi durante l'allenamento ---------- */
+// dopo uno spostamento il timer deve restare agganciato alla stessa serie
+function reshape(fn) {
+  const a = S.active, t = a.timer, st = t && a.exercises[t.ei] && a.exercises[t.ei].sets[t.si];
+  fn();
+  if (t) { t.ei = t.si = -1; a.exercises.forEach((e, i) => { const j = e.sets.indexOf(st); if (j >= 0) { t.ei = i; t.si = j; } }); }
+  save(); render();
+}
+function newEx(name, base, n) {
+  const k = S.routines.flatMap(r => r.exercises).find(e => norm(e.name) === norm(name));   // se è in una scheda, ne prende serie, rep e recupero
+  return { name, note: '', reps: k ? k.reps : base ? base.reps : '10', rest: k ? k.rest : base ? base.rest : S.settings.defaultRest,
+    sets: Array.from({ length: n || (k ? k.sets : base ? base.sets.length : 3) }, () => ({ w: '', r: '', done: false })) };
+}
+const showCard = i => { const c = app.querySelectorAll('.x-card')[i]; if (c) c.scrollIntoView({ block: 'center' }); };
+function xReplace(i) {
+  const ex = S.active.exercises[i], nd = ex.sets.filter(s => s.done).length;
+  ask('Sostituisci esercizio', nd ? `Le ${nd} serie già fatte di ${ex.name} restano; il nuovo esercizio prende il posto di quelle mancanti.` : `Al posto di ${ex.name}, solo per questo allenamento.`, 'Sostituisci', name => {
+    if (!name || norm(name) === norm(ex.name)) return;
+    reshape(() => {
+      if (!nd) S.active.exercises[i] = newEx(name, ex);
+      else { const left = Math.max(1, ex.sets.length - nd); ex.sets = ex.sets.filter(s => s.done); S.active.exercises.splice(i + 1, 0, newEx(name, ex, left)); }
+    });
+    showCard(nd ? i + 1 : i);
+  });
+}
+function xRemove(i) {
+  const ex = S.active.exercises[i], nd = ex.sets.filter(s => s.done).length, go = () => reshape(() => S.active.exercises.splice(i, 1));
+  if (nd) sheet({ title: `Togliere ${ex.name}?`, text: `Le ${nd} serie già segnate non verranno salvate.`, ok: 'Togli', danger: true, onOk: go }); else go();
 }
 
 /* ---------- timer di recupero ---------- */
@@ -317,8 +367,21 @@ const actions = {
     if (left && ex.rest > 0) startTimer(ex.rest, ei, si);
     save(); render();
   },
+  'ex-menu': d => {
+    const i = +d.e, list = S.active.exercises;
+    menu(list[i].name, 'Vale solo per questo allenamento: la scheda non cambia.', [
+      ['Sostituisci con un altro esercizio', () => xReplace(i)],
+      ...(i > 0 ? [['Sposta su', () => { reshape(() => move(list, i, -1)); showCard(i - 1); }]] : []),
+      ...(i < list.length - 1 ? [['Sposta giù', () => { reshape(() => move(list, i, 1)); showCard(i + 1); }]] : []),
+      ['Togli dall\'allenamento', () => xRemove(i), true]]);
+  },
+  'menu-pick': d => { const cb = menuCbs[+d.i]; sheetEl.hidden = true; menuCbs = []; if (cb) cb(); },
+  'x-add': () => ask('Aggiungi esercizio', 'Vale solo per questo allenamento: la scheda non cambia.', 'Aggiungi', name => {
+    if (!name) return;
+    reshape(() => S.active.exercises.push(newEx(name))); showCard(S.active.exercises.length - 1);
+  }),
   'set-add': d => { S.active.exercises[+d.e].sets.push({ w: '', r: '', done: false }); save(); render(); },
-  'set-del': d => { S.active.exercises[+d.e].sets.pop(); save(); render(); },
+  'set-del': d => reshape(() => S.active.exercises[+d.e].sets.pop()),
   't-adj': d => { const t = S.active.timer; if (!t) return; t.end += d.d * 1000; t.total = Math.max(1, t.total + +d.d); save(); tick(); },
   't-skip': () => endTimer(false), 't-close': hideTimer,
   finish: () => {
@@ -418,6 +481,7 @@ document.addEventListener('dragstart', e => { if (drag || (e.target.closest && e
 window.addEventListener('blur', () => dragEnd());
 document.addEventListener('contextmenu', e => { if (e.target.closest('.fld, .inp.c')) e.preventDefault(); });
 
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ask-in') { e.preventDefault(); actions['sheet-ok'](); } });
 document.addEventListener('change', e => {
   if (e.target.id !== 'file' || !e.target.files[0]) return;
   const r = new FileReader();
