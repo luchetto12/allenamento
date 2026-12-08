@@ -221,3 +221,6 @@ ol.steps li{margin-bottom:4px}
 input[type=date].inp{-webkit-appearance:none;appearance:none;display:block;text-align:left;line-height:47px;color:var(--ink);font-family:inherit;min-width:0}
 .num.long{font-size:18px;letter-spacing:-.02em}
 .fld{padding:0 8px}
+.x-up{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:10px 10px 10px 12px;border-radius:12px;background:var(--ok-bg);color:#1E5F55;font-size:14.5px;line-height:1.35}
+.x-up b{display:block;font-size:16px;color:#17493F}
+.x-up button{flex:none;height:36px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.75);font-size:14px;font-weight:600;color:#17493F}

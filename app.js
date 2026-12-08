@@ -99,11 +99,12 @@ const views = {
       <button class="btn sm" data-a="finish">Fine</button></header>
     <div class="prog"><i style="width:${all.length ? done / all.length * 100 : 0}%"></i></div>
     ${a.exercises.map((ex, ei) => {
-      const last = lastSets(ex.name), note = lastNote(ex.name);
+      const last = lastSets(ex.name), note = lastNote(ex.name), adv = advice(ex, last);
       const nd = ex.sets.filter(s => s.done).length, cur = ex.sets.findIndex(s => !s.done);
       return `<div class="card x-card"><div class="row"><p class="x-name grow">${esc(ex.name)}</p><span class="x-count ${nd === ex.sets.length ? 'all' : ''}">${nd}/${ex.sets.length}</span><button class="icon-btn x-more" data-a="ex-menu" data-e="${ei}" aria-label="Opzioni per ${esc(ex.name)}">${ico('more')}</button></div>
       <div class="x-chips"><span>${ex.sets.length} × ${esc(ex.reps || '–')}</span><span>Recupero ${ex.rest}s</span></div>
       ${last ? `<p class="x-last"><span>Ultima volta</span>${last.map(s => (s.w ? fmt(s.w) + '×' : '') + s.r).join(' · ')}</p>` : ''}
+      ${adv ? `<div class="x-up"><span class="grow"><b>${adv.w ? `Pronto a salire: prova ${fmt(adv.w)} kg` : 'Pronto a salire: prova una ripetizione in più'}</b>L’ultima volta hai chiuso tutte le serie${adv.w ? ` con ${fmt(adv.from)} kg` : ''}.</span><button data-a="adv-off" data-e="${ei}">${adv.w ? `Tengo ${fmt(adv.from)}` : 'No, uguale'}</button></div>` : ''}
       ${note ? `<div class="x-note"><span>📌 Nota · ${ago(note.t)}</span>${esc(note.text)}</div>` : ''}
       <div class="sets">
       ${ex.sets.map((s, si) => { const p = hint(ex, si, last); return `<div class="set ${s.done ? 'done' : ''} ${si === cur ? 'cur' : ''}"><span class="n">${si + 1}</span>
@@ -205,9 +206,19 @@ const views = {
   }
 };
 
+/* progressione: se l'ultima volta ha chiuso tutte le serie previste al massimo delle ripetizioni, propone di salire */
+function advice(ex, last) {
+  const m = /^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/.exec(ex.reps || '');
+  if (ex.noAdv || !m || !last || last.length < ex.sets.length) return null;
+  const lo = +m[1], hi = +(m[2] || m[1]);
+  if (!last.every(s => s.r >= hi)) return null;
+  const top = Math.max(...last.map(s => s.w || 0));
+  return top > 0 ? { w: top + 2.5, from: top, r: lo } : { plus: 1 };
+}
 function hint(ex, si, last) {
   const prev = si > 0 && ex.sets[si - 1].done ? ex.sets[si - 1] : null, l = last ? last[Math.min(si, last.length - 1)] : null;
-  const tgt = /^\d+$/.test(ex.reps || '') ? +ex.reps : null;
+  const tgt = /^\d+$/.test(ex.reps || '') ? +ex.reps : null, adv = advice(ex, last);
+  if (adv) return adv.w ? { w: (prev && num(prev.w)) ?? adv.w, r: adv.r } : { w: (prev && num(prev.w)) ?? null, r: l.r + adv.plus };
   return { w: (prev && num(prev.w)) ?? (l ? l.w : null), r: (l ? l.r : null) ?? (prev && num(prev.r)) ?? tgt };
 }
 
@@ -408,6 +419,7 @@ const actions = {
     if (!name) return;
     reshape(() => S.active.exercises.push(newEx(name))); showCard(S.active.exercises.length - 1);
   }),
+  'adv-off': d => { S.active.exercises[+d.e].noAdv = true; save(); render(); },
   'set-add': d => { S.active.exercises[+d.e].sets.push({ w: '', r: '', done: false }); save(); render(); },
   'set-del': d => reshape(() => S.active.exercises[+d.e].sets.pop()),
   't-adj': d => { const t = S.active.timer; if (!t) return; t.end += d.d * 1000; t.total = Math.max(1, t.total + +d.d); save(); tick(); },
