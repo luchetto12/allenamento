@@ -131,7 +131,7 @@ const views = {
     const groups = new Map();
     S.routines.forEach(r => groups.set(r.id, { name: r.name, items: [] }));
     S.history.forEach(w => { const k = gkey(w); if (!groups.has(k)) groups.set(k, { name: w.name, items: [] }); groups.get(k).items.push(w); });
-    return head + [...groups].filter(([, g]) => g.items.length).map(([k, g]) => {
+    return head + [...groups].filter(([, g]) => g.items.length).sort((a, b) => b[1].items[0].start - a[1].items[0].start).map(([k, g]) => {
       const open = histOpen === k, n = g.items.length;
       return `<button class="g-banner ${open ? 'open' : ''}" data-a="group" data-k="${esc(k)}" aria-expanded="${open}"><span class="grow"><b class="ellipsis">${esc(g.name)}</b><span>${n} ${n === 1 ? 'allenamento' : 'allenamenti'} · ultimo ${ago(g.items[0].start)}</span></span>${ico('chev', 'chev')}</button>
       ${open ? `<div class="g-list">${g.items.map(w => { const d = new Date(w.start); return `<button class="card h-item" data-a="detail" data-id="${w.id}">
