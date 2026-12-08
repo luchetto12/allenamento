@@ -215,3 +215,5 @@ ol.steps li{margin-bottom:4px}
 .x-more svg{fill:currentColor}
 @keyframes fade{from{opacity:0}}
 @keyframes up{from{transform:translateY(100%)}}
+
+.bk{border-left:4px solid var(--primary);margin-bottom:14px}.bk p{margin:4px 0 12px;color:var(--muted);font-size:15px;line-height:1.4}.bk .row{gap:8px}

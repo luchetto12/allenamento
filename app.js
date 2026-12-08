@@ -44,6 +44,11 @@ function lastSets(name) { const k = norm(name); for (const w of S.history) { con
 function lastNote(name) { const k = norm(name); for (const w of S.history) { const e = w.exercises.find(x => norm(x.name) === k); if (e && e.note) return { text: e.note, t: w.start }; } return null; }
 function knownNames() { const m = new Map(); const add = n => { if (n && !m.has(norm(n))) m.set(norm(n), n.trim()); }; S.history.forEach(w => w.exercises.forEach(e => add(e.name))); S.routines.forEach(r => r.exercises.forEach(e => add(e.name))); return [...m.values()]; }
 
+/* promemoria backup: almeno 5 allenamenti non ancora messi al sicuro, e non rimandato negli ultimi 7 giorni */
+const unsaved = () => S.history.filter(w => w.start > (S.settings.lastBackup || 0)).length;
+const backupDue = () => unsaved() >= 5 && Date.now() - (S.settings.backupLater || 0) > 7 * DAY;
+function backedUp() { S.settings.lastBackup = Date.now(); save(); if (route.view === 'home' || route.view === 'settings') render(); }
+
 /* ---------- viste ---------- */
 const views = {
   home() {
@@ -52,6 +57,8 @@ const views = {
     const last = S.history[0];
     return `<p class="eyebrow">${dateLong(Date.now())}</p><h1>Allenamento</h1>
     ${S.active ? `<button class="resume" data-a="resume"><span class="dot"></span><span class="grow"><b>Allenamento in corso</b><br><span class="small">${esc(S.active.name)} · tocca per riprendere</span></span>${ico('chev', 'chev')}</button>` : ''}
+    ${backupDue() ? `<div class="card bk"><b>Metti al sicuro i tuoi allenamenti</b><p>${unsaved()} allenamenti sono salvati solo su questo telefono. ${S.settings.lastBackup ? 'Ultimo backup ' + ago(S.settings.lastBackup) + '.' : 'Non hai ancora fatto un backup.'}</p>
+    <div class="row"><button class="btn sm" data-a="export">Fai il backup</button><button class="btn plain sm" data-a="bk-later">Più tardi</button></div></div>` : ''}
     <div class="stats"><div class="stat"><b>${week}</b><span>settimana</span></div><div class="stat"><b>${S.history.length}</b><span>in totale</span></div><div class="stat"><b>${last ? ago(last.start).replace(' giorni fa', ' gg') : '–'}</b><span>ultimo</span></div></div>
     <h2>Le tue schede</h2>
     ${S.routines.length ? S.routines.map(r => {
@@ -170,7 +177,7 @@ const views = {
     <div class="card"><div class="s-row"><span class="grow">Recupero predefinito (secondi)</span><input class="inp c" inputmode="numeric" data-f="defrest" value="${S.settings.defaultRest}"></div>
     <button class="s-row" data-a="sound"><span class="grow">Suono a fine recupero</span><span class="switch ${S.settings.sound ? 'on' : ''}"></span></button></div>
     <h2>Backup</h2>
-    <div class="card"><p class="small muted" style="margin:0 0 12px">I dati sono salvati solo su questo telefono. Ogni tanto esporta un backup e conservalo su File o iCloud.</p>
+    <div class="card"><p class="small muted" style="margin:0 0 12px">I dati sono salvati solo su questo telefono. Ogni tanto esporta un backup e conservalo su File o iCloud.<br><b>${S.settings.lastBackup ? 'Ultimo backup: ' + ago(S.settings.lastBackup) : 'Nessun backup fatto finora'}</b>${unsaved() && S.settings.lastBackup ? ' · ' + unsaved() + ' allenamenti nuovi da allora' : ''}</p>
     <button class="btn soft wide" data-a="export">Esporta backup</button><div style="height:8px"></div>
     <button class="btn soft wide" data-a="import">Importa backup</button><input type="file" id="file" accept=".json,application/json" hidden></div>
     <h2>Installazione</h2>
@@ -397,9 +404,10 @@ const actions = {
   sound: () => { S.settings.sound = !S.settings.sound; save(); render(); },
   export: async () => {
     const name = `allenamento-backup-${new Date().toISOString().slice(0, 10)}.json`, file = new File([JSON.stringify(S)], name, { type: 'application/json' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); backedUp(); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); backedUp();
   },
+  'bk-later': () => { S.settings.backupLater = Date.now(); save(); render(); },
   import: () => $('#file').click(),
   wipe: () => sheet({ title: 'Cancellare tutto?', text: 'Schede, storico e progressi verranno eliminati da questo telefono.', ok: 'Cancella tutto', danger: true, onOk: () => { S = defaults(); save(); hideTimer(); go('home'); } }),
   'sheet-close': () => { sheetEl.hidden = true; sheetCb = null; },
@@ -488,7 +496,7 @@ document.addEventListener('change', e => {
   r.onload = () => {
     let d = null; try { d = JSON.parse(r.result); } catch (x) { }
     if (!d || !Array.isArray(d.routines) || !Array.isArray(d.history)) return sheet({ title: 'File non valido', text: 'Questo file non è un backup dell\'app.', cancel: 'Ok' });
-    sheet({ title: 'Importare il backup?', text: `Contiene ${d.routines.length} schede e ${d.history.length} allenamenti. Sostituirà i dati attuali.`, ok: 'Importa', onOk: () => { S = hydrate(d); save(); hideTimer(); go('home'); } });
+    sheet({ title: 'Importare il backup?', text: `Contiene ${d.routines.length} schede e ${d.history.length} allenamenti. Sostituirà i dati attuali.`, ok: 'Importa', onOk: () => { S = hydrate(d); S.settings.lastBackup = Date.now(); save(); hideTimer(); go('home'); } });
   };
   r.readAsText(e.target.files[0]);
 });
