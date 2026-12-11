@@ -319,3 +319,11 @@ body.tabbed #toast{bottom:calc(var(--tab) + var(--sab) + 84px)}
 .b-row:last-child{border-bottom:0}
 .b-row b{font-variant-numeric:tabular-nums}
 .b-row .icon-btn{color:var(--muted)}
+/* riscaldamento: − e + */
+.set-tools .w-step:first-child{margin-right:auto}
+.set-tools .w-step{display:flex;align-items:center;gap:2px;color:var(--muted);font-size:14.5px;font-weight:600}
+.set-tools .w-step button{width:38px;padding:0;font-size:20px;line-height:1;color:var(--primary)}
+.set-tools .w-step span{padding:0 6px}
+.set-tools{flex-wrap:nowrap;align-items:center}
+.set-tools .w-step button:disabled{opacity:.35}
+.set-tools .w-step span{color:var(--ink)}

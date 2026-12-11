@@ -116,7 +116,7 @@ const views = {
         <label class="fld"><input class="num" inputmode="decimal" data-f="w" data-e="${ei}" data-s="${si}" value="${esc(s.w)}" placeholder="${p.w == null ? '–' : fmt(p.w)}" aria-label="Kg"><i>kg</i></label>
         <label class="fld"><input class="num" inputmode="numeric" data-f="r" data-e="${ei}" data-s="${si}" value="${esc(s.r)}" placeholder="${esc(p.r ?? ex.reps ?? '')}" aria-label="Ripetizioni"><i>rep</i></label>
         <button class="check" data-a="check" data-e="${ei}" data-s="${si}" aria-label="Segna serie ${si + 1}">${ico('check')}</button></div>`; }).join('')}
-      </div><div class="set-tools"><button class="w-add" data-a="warm-add" data-e="${ei}">+ Riscaldamento</button>${ex.sets.length > 1 ? `<button data-a="set-del" data-e="${ei}">− Serie</button>` : ''}<button data-a="set-add" data-e="${ei}">+ Serie</button></div>
+      </div><div class="set-tools">${ex.sets.some(s => s.warm) ? `<span class="w-step"><button data-a="warm-del" data-e="${ei}" aria-label="Togli una serie di riscaldamento">−</button><span>Riscaldamento</span><button data-a="warm-add" data-e="${ei}" aria-label="Aggiungi una serie di riscaldamento">+</button></span>` : `<button class="w-add" data-a="warm-add" data-e="${ei}">+ Riscaldamento</button>`}<span class="w-step"><button data-a="set-del" data-e="${ei}" aria-label="Togli una serie" ${work(ex).length > 1 ? '' : 'disabled'}>−</button><span>Serie</span><button data-a="set-add" data-e="${ei}" aria-label="Aggiungi una serie">+</button></span></div>
       <label class="note-in">${ico('note')}<textarea data-f="note" data-e="${ei}" rows="1" maxlength="300" placeholder="${note ? 'Scrivi una nuova nota…' : 'Nota per la prossima volta…'}" aria-label="Nota">${esc(ex.note || '')}</textarea></label></div>`;
     }).join('')}
     <button class="btn ghost wide" data-a="x-add">+ Aggiungi esercizio</button>
@@ -572,7 +572,8 @@ const actions = {
   warm: d => { const st = S.active.exercises[+d.e].sets[+d.s]; if (st.warm) delete st.warm; else st.warm = true; save(); render(); },
   'warm-add': d => reshape(() => { const ss = S.active.exercises[+d.e].sets; let i = 0; while (ss[i] && ss[i].warm) i++; ss.splice(i, 0, { w: '', r: '', done: false, warm: true }); }),
   'set-add': d => { S.active.exercises[+d.e].sets.push({ w: '', r: '', done: false }); save(); render(); },
-  'set-del': d => reshape(() => S.active.exercises[+d.e].sets.pop()),
+  'set-del': d => reshape(() => { const ss = S.active.exercises[+d.e].sets, i = ss.map(x => !x.warm).lastIndexOf(true); if (i >= 0) ss.splice(i, 1); }),
+  'warm-del': d => reshape(() => { const ss = S.active.exercises[+d.e].sets, w = ss.map((x, i) => x.warm ? i : -1).filter(i => i >= 0), free = w.filter(i => !ss[i].done); ss.splice((free.length ? free : w).pop(), 1); }),
   't-adj': d => { const t = S.active.timer; if (!t) return; t.end += d.d * 1000; t.total = Math.max(1, t.total + +d.d); save(); tick(); },
   't-skip': () => endTimer(false), 't-close': hideTimer,
   finish: () => {
