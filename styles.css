@@ -327,3 +327,13 @@ body.tabbed #toast{bottom:calc(var(--tab) + var(--sab) + 84px)}
 .set-tools{flex-wrap:nowrap;align-items:center}
 .set-tools .w-step button:disabled{opacity:.35}
 .set-tools .w-step span{color:var(--ink)}
+/* serie spuntata in correzione */
+.set.done .fld[data-a]{cursor:pointer}
+.set.done .num[readonly]{pointer-events:none}
+.set.edit{background:#FFF3E8;box-shadow:inset 0 0 0 1.5px #D9A47C}
+.set.edit .fld{background:var(--bg);border-color:var(--primary)}
+.set.edit .n{background:var(--primary)}
+.set .check.ok{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700;font-size:16px;box-shadow:var(--glow)}
+.s-edit{display:flex;justify-content:space-between;gap:8px;margin:-2px 0 8px}
+.s-edit button{height:34px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:600;color:var(--muted)}
+.s-edit button:last-child{color:var(--primary)}

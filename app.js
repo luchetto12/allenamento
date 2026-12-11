@@ -112,10 +112,11 @@ const views = {
       ${adv ? `<div class="x-up"><span class="grow"><b>${adv.w ? `Pronto a salire: prova ${fmt(adv.w)} kg` : 'Pronto a salire: prova una ripetizione in più'}</b>L’ultima volta hai chiuso tutte le serie${adv.w ? ` con ${fmt(adv.from)} kg` : ''}.</span><button data-a="adv-off" data-e="${ei}">${adv.w ? `Tengo ${fmt(adv.from)}` : 'No, uguale'}</button></div>` : ''}
       ${note ? `<div class="x-note"><span>📌 Nota · ${ago(note.t)}</span>${esc(note.text)}</div>` : ''}
       <div class="sets">
-      ${ex.sets.map((s, si) => { const p = hint(ex, si, last); return `<div class="set ${s.done ? 'done' : ''} ${si === cur ? 'cur' : ''} ${s.warm ? 'warm' : ''}"><button class="n" data-a="warm" data-e="${ei}" data-s="${si}" aria-label="${s.warm ? 'Serie di riscaldamento: tocca per contarla come serie normale' : 'Tocca per segnarla come riscaldamento'}">${s.warm ? 'R' : ex.sets.slice(0, si + 1).filter(x => !x.warm).length}</button>
-        <label class="fld"><input class="num" inputmode="decimal" data-f="w" data-e="${ei}" data-s="${si}" value="${esc(s.w)}" placeholder="${p.w == null ? '–' : fmt(p.w)}" aria-label="Kg"><i>kg</i></label>
-        <label class="fld"><input class="num" inputmode="numeric" data-f="r" data-e="${ei}" data-s="${si}" value="${esc(s.r)}" placeholder="${esc(p.r ?? ex.reps ?? '')}" aria-label="Ripetizioni"><i>rep</i></label>
-        <button class="check" data-a="check" data-e="${ei}" data-s="${si}" aria-label="Segna serie ${si + 1}">${ico('check')}</button></div>`; }).join('')}
+      ${ex.sets.map((s, si) => { const p = hint(ex, si, last), ed = editing && editing.ei === ei && editing.si === si, lk = s.done && !ed; return `<div class="set ${s.done ? 'done' : ''} ${ed ? 'edit' : ''} ${si === cur ? 'cur' : ''} ${s.warm ? 'warm' : ''}"><button class="n" data-a="warm" data-e="${ei}" data-s="${si}" aria-label="${s.warm ? 'Serie di riscaldamento: tocca per contarla come serie normale' : 'Tocca per segnarla come riscaldamento'}">${s.warm ? 'R' : ex.sets.slice(0, si + 1).filter(x => !x.warm).length}</button>
+        <label class="fld" ${lk ? `data-a="set-edit" data-e="${ei}" data-s="${si}" data-k="w"` : ''}><input class="num" ${lk ? 'readonly' : ''} inputmode="decimal" data-f="w" data-e="${ei}" data-s="${si}" value="${esc(s.w)}" placeholder="${p.w == null ? '–' : fmt(p.w)}" aria-label="Kg"><i>kg</i></label>
+        <label class="fld" ${lk ? `data-a="set-edit" data-e="${ei}" data-s="${si}" data-k="r"` : ''}><input class="num" ${lk ? 'readonly' : ''} inputmode="numeric" data-f="r" data-e="${ei}" data-s="${si}" value="${esc(s.r)}" placeholder="${esc(p.r ?? ex.reps ?? '')}" aria-label="Ripetizioni"><i>rep</i></label>
+        ${ed ? `<button class="check ok" data-a="check" data-e="${ei}" data-s="${si}" aria-label="Conferma la modifica">Ok</button></div>
+        <div class="s-edit"><button data-a="set-undone" data-e="${ei}" data-s="${si}">Segna come non fatta</button><button data-a="set-cancel">Annulla modifica</button></div>` : `<button class="check" data-a="check" data-e="${ei}" data-s="${si}" aria-label="${s.done ? 'Serie fatta: tocca per correggerla' : 'Segna serie ' + (si + 1)}">${ico('check')}</button></div>`}`; }).join('')}
       </div><div class="set-tools">${ex.sets.some(s => s.warm) ? `<span class="w-step"><button data-a="warm-del" data-e="${ei}" aria-label="Togli una serie di riscaldamento">−</button><span>Riscaldamento</span><button data-a="warm-add" data-e="${ei}" aria-label="Aggiungi una serie di riscaldamento">+</button></span>` : `<button class="w-add" data-a="warm-add" data-e="${ei}">+ Riscaldamento</button>`}<span class="w-step"><button data-a="set-del" data-e="${ei}" aria-label="Togli una serie" ${work(ex).length > 1 ? '' : 'disabled'}>−</button><span>Serie</span><button data-a="set-add" data-e="${ei}" aria-label="Aggiungi una serie">+</button></span></div>
       <label class="note-in">${ico('note')}<textarea data-f="note" data-e="${ei}" rows="1" maxlength="300" placeholder="${note ? 'Scrivi una nuova nota…' : 'Nota per la prossima volta…'}" aria-label="Nota">${esc(ex.note || '')}</textarea></label></div>`;
     }).join('')}
@@ -419,11 +420,19 @@ function bodyAdd() {
   }, { num: true, value: last ? fmt(last.kg) : '', ph: 'Es. 78,5', label: 'Kg' });
 }
 
+/* ---------- correzione di una serie già spuntata: si sblocca, si cambia, si conferma con Ok ---------- */
+let editing = null;   // { ei, si, w, r } con i valori di prima, per poter annullare
+function stopEdit(keep) {
+  const e = editing; editing = null; if (!e || !S.active) return;
+  const st = S.active.exercises[e.ei] && S.active.exercises[e.ei].sets[e.si];
+  if (st && !keep) { st.w = e.w; st.r = e.r; save(); }
+}
+
 /* ---------- modifiche agli esercizi durante l'allenamento ---------- */
 // dopo uno spostamento il timer deve restare agganciato alla stessa serie
 function reshape(fn) {
   const a = S.active, t = a.timer, st = t && a.exercises[t.ei] && a.exercises[t.ei].sets[t.si];
-  fn();
+  stopEdit(false); fn();
   if (t) { t.ei = t.si = -1; a.exercises.forEach((e, i) => { const j = e.sets.indexOf(st); if (j >= 0) { t.ei = i; t.si = j; } }); if (t.ei < 0) { delete a.timer; hideTimer(); } }
   save(); render();
 }
@@ -502,19 +511,19 @@ function beginWorkout(r) {
   save(); hideTimer(); go('session');
 }
 function saveWorkout() {
-  const a = S.active;
+  stopEdit(false); const a = S.active;
   const exercises = a.exercises.map(e => ({ name: e.name, note: (e.note || '').trim(), sets: e.sets.filter(s => s.done).map(s => ({ w: num(s.w) || 0, r: num(s.r) || 0, rest: s.rest || 0, ...(s.warm ? { warm: true } : {}) })) })).filter(e => e.sets.length);
   const w = { id: uid(), routineId: a.routineId, name: a.name, start: a.start, end: Date.now(), exercises };
   S.history.unshift(w); S.active = null; histOpen = gkey(w); save(); hideTimer(); go('done', { id: w.id });
 }
 function dropActive() {
-  const a = S.active; S.active = null; save(); hideTimer(); go('home');
+  stopEdit(false); const a = S.active; S.active = null; save(); hideTimer(); go('home');
   if (a && a.exercises.some(e => e.sets.some(s => s.done))) undo('Allenamento annullato', () => { if (S.active) return; delete a.timer; S.active = a; save(); go('session'); });
 }
 const move = (arr, i, d) => { const [x] = arr.splice(i, 1); arr.splice(i + d, 0, x); };
 
 const actions = {
-  tab: d => go(d.v), home: () => go('home'), resume: () => S.active && go('session'),
+  tab: d => go(d.v), home: () => { stopEdit(false); go('home'); }, resume: () => S.active && go('session'),
   new: () => go('edit', { isNew: true, draft: { id: uid(), name: '', exercises: [blankEx()] } }),
   edit: d => go('edit', { draft: JSON.parse(JSON.stringify(S.routines.find(r => r.id === d.id))) }),
   'ex-add': () => { route.draft.exercises.push(blankEx()); render(); const i = app.querySelectorAll('[data-f=ename]'); i[i.length - 1].focus(); },
@@ -542,7 +551,12 @@ const actions = {
   check: (d, btn) => {
     unlockAudio();
     const ei = +d.e, si = +d.s, ex = S.active.exercises[ei], st = ex.sets[si];
-    if (st.done) { st.done = false; const t = S.active.timer; if (t && t.ei === ei && t.si === si) { delete S.active.timer; hideTimer(); } save(); return render(); }
+    if (st.done) {
+      if (!(editing && editing.ei === ei && editing.si === si)) { stopEdit(false); editing = { ei, si, w: st.w, r: st.r }; return render(); }   // prima tocco: sblocca
+      if (!(num(st.r) > 0)) { const box = btn.parentElement.querySelector('[data-f=r]').parentElement; box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); return; }
+      stopEdit(true); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); save(); return render();
+    }
+    stopEdit(false);
     const p = hint(ex, si, lastSets(ex.name));
     if (st.w === '' && p.w != null) st.w = fmt(p.w);
     if (st.r === '' && p.r != null) st.r = String(p.r);
@@ -551,6 +565,17 @@ const actions = {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     const left = S.active.exercises.some(e => e.sets.some(s => !s.done));
     if (left && ex.rest > 0) startTimer(ex.rest, ei, si);
+    save(); render();
+  },
+  'set-edit': d => {
+    const ei = +d.e, si = +d.s, st = S.active.exercises[ei].sets[si];
+    stopEdit(false); editing = { ei, si, w: st.w, r: st.r }; render();
+    const inp = app.querySelector(`[data-f=${d.k}][data-e="${ei}"][data-s="${si}"]`); if (inp) inp.focus();
+  },
+  'set-cancel': () => { stopEdit(false); render(); },
+  'set-undone': d => {
+    const ei = +d.e, si = +d.s; stopEdit(true); S.active.exercises[ei].sets[si].done = false;
+    const t = S.active.timer; if (t && t.ei === ei && t.si === si) { delete S.active.timer; hideTimer(); }
     save(); render();
   },
   'ex-menu': d => {
@@ -652,7 +677,7 @@ function dragStart(target, y) {
   if (drag) dragEnd();   // non deve mai restarne una aperta
   if (!target.closest) return;
   const box = target.closest('.fld') || (target.matches('.inp.c') ? target : null); if (!box) return;
-  const inp = box.matches('input') ? box : box.querySelector('.num'), cfg = WHEEL[inp.dataset.f]; if (!cfg) return;
+  const inp = box.matches('input') ? box : box.querySelector('.num'), cfg = WHEEL[inp.dataset.f]; if (!cfg || inp.readOnly) return;
   const d = drag = { box, inp, y, lastY: y, armed: false, moved: false };
   d.timer = setTimeout(() => {           // dito fermo per un attimo: si apre la rondella
     if (drag !== d) return;
